@@ -1,7 +1,7 @@
 # BeforeYouBuy — Final independent validation
 
 **Validation run:** 2026-12-12T10:20:05.032Z
-**Application commit under test:** a101dfc445fda675a67b8257e1bd85016d48f760
+**Application commit under test:** e95a85f
 **Data source:** CoinGecko Analyst API through the existing server-side report handler; credentials were loaded from `.env` and are not included here.
 
 ## Decision before testing
