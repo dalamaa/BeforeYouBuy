@@ -274,12 +274,14 @@ h1 {
   align-items: center;
   width: 100%;
   min-width: 0;
-  margin: -4px 0 13px;
+  margin: -35px 0 13px;
 }
 
 .inspector-mascot {
-  width: 138px;
-  height: 114px;
+  position: relative;
+  z-index: 2;
+  width: 120px;
+  height: 99px;
   pointer-events: none;
 }
 
@@ -312,7 +314,7 @@ h1 {
   z-index: 1;
   width: 100%;
   min-width: 0;
-  margin-top: -24px;
+  margin-top: 0;
 }
 
 .check-card form {
@@ -537,7 +539,7 @@ h1 {
 }
 
 .section-heading {
-  max-width: 580px;
+  max-width: 1100px;
   margin-bottom: 40px;
 }
 
@@ -606,7 +608,7 @@ h1 {
 }
 
 .report-intro h2 {
-  max-width: 10ch;
+  max-width: 16ch;
 }
 
 .report-intro > p {
@@ -676,7 +678,7 @@ h1 {
 
 .sample-stamp {
   position: absolute;
-  top: 22px;
+  top: 13px;
   right: 27px;
   z-index: 1;
   border: 1px solid #a16e00;
@@ -992,7 +994,7 @@ h1 {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 28px 32px;
+  padding: 48px 32px 28px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -1496,12 +1498,12 @@ h1 {
   }
 
   .address-illustration {
-    margin-top: -2px;
+    margin-top: -32px;
     margin-bottom: 11px;
   }
 
   .address-illustration .input-wrap {
-    margin-top: -14px;
+    margin-top: 0;
   }
 
   .check-card::before {
@@ -1578,8 +1580,12 @@ h1 {
     padding: 22px 19px;
   }
 
+  .report-topline {
+    padding-top: 50px;
+  }
+
   .sample-stamp {
-    top: 16px;
+    top: 14px;
     right: 18px;
     font-size: 0.53rem;
   }
