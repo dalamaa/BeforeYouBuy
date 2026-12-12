@@ -1,6 +1,6 @@
 :root {
-  --paper: #f5f6f2;
-  --paper-warm: #eef0e9;
+  --paper: #fff8e9;
+  --paper-warm: #fff0d0;
   --ink: #14243a;
   --ink-soft: #536276;
   --line: #d8dedb;
@@ -156,11 +156,33 @@ main,
 }
 
 .hero {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1.02fr) minmax(390px, 0.98fr);
   align-items: start;
   gap: clamp(44px, 6vw, 84px);
   padding: 28px 0 56px;
+}
+
+.hero::after {
+  position: absolute;
+  top: 3%;
+  right: -5%;
+  z-index: 0;
+  width: 60%;
+  height: 88%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(242, 200, 75, 0.2) 0%, rgba(242, 200, 75, 0.09) 38%, rgba(242, 200, 75, 0) 72%);
+  filter: blur(18px);
+  content: "";
+  pointer-events: none;
+}
+
+.hero-copy,
+.check-card {
+  position: relative;
+  z-index: 1;
 }
 
 .hero-copy {
@@ -274,14 +296,14 @@ h1 {
   align-items: center;
   width: 100%;
   min-width: 0;
-  margin: -35px 0 13px;
+  margin: -76px 0 13px;
 }
 
 .inspector-mascot {
   position: relative;
   z-index: 2;
-  width: 120px;
-  height: 99px;
+  width: 256px;
+  height: 210px;
   pointer-events: none;
 }
 
@@ -311,25 +333,15 @@ h1 {
 }
 
 .address-illustration .input-wrap {
-  z-index: 1;
+  position: relative;
+  z-index: 3;
   width: 100%;
   min-width: 0;
-  margin-top: 0;
+  margin-top: -16px;
 }
 
 .check-card form {
   min-width: 0;
-}
-
-.check-card::before {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 93px;
-  height: 93px;
-  border-radius: 0 var(--radius-lg) 0 100%;
-  background: var(--signal);
-  content: "";
 }
 
 .check-card label {
@@ -1419,6 +1431,13 @@ h1 {
     padding-bottom: 76px;
   }
 
+  .hero::after {
+    top: 38%;
+    right: -16%;
+    width: 92%;
+    height: 48%;
+  }
+
   .hero-copy {
     max-width: 680px;
   }
@@ -1493,23 +1512,17 @@ h1 {
   }
 
   .inspector-mascot {
-    width: 90px;
-    height: 74px;
+    width: 177px;
+    height: 145px;
   }
 
   .address-illustration {
-    margin-top: -32px;
+    margin-top: -52px;
     margin-bottom: 11px;
   }
 
   .address-illustration .input-wrap {
-    margin-top: 0;
-  }
-
-  .check-card::before {
-    width: 67px;
-    height: 67px;
-    border-radius: 0 21px 0 100%;
+    margin-top: -16px;
   }
 
   .input-wrap input {
