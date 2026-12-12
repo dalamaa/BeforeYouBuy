@@ -2,6 +2,7 @@
 
 **Validation run:** 2026-12-12T10:20:05.032Z
 **Application commit under test:** e95a85f
+**Record status:** Historical validation snapshot; subsequent UI polish and documentation commits do not change the recorded results.
 **Data source:** CoinGecko Analyst API through the existing server-side report handler; credentials were loaded from `.env` and are not included here.
 
 ## Decision before testing
