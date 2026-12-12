@@ -54,6 +54,23 @@ function formatUsd(value) {
   return `$${amount.toFixed(2)}`;
 }
 
+function formatReadableUsd(value) {
+  const amount = numberValue(value);
+  if (amount === null) return "Not reported";
+  const absolute = Math.abs(amount);
+  if (absolute >= 1_000_000_000_000) return `$${(amount / 1_000_000_000_000).toFixed(2)} trillion`;
+  if (absolute >= 1_000_000_000) return `$${(amount / 1_000_000_000).toFixed(2)} billion`;
+  if (absolute >= 1_000_000) return `$${(amount / 1_000_000).toFixed(2)} million`;
+  if (absolute >= 1_000) return `$${(amount / 1_000).toFixed(2)} thousand`;
+  return `$${amount.toFixed(2)}`;
+}
+
+function formatExactUsd(value) {
+  const amount = numberValue(value);
+  if (amount === null) return "Not reported";
+  return `$${new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format(amount)}`;
+}
+
 function formatNumber(value) {
   const amount = numberValue(value);
   if (amount === null) return "Not reported";
@@ -81,6 +98,24 @@ function formatTokenQuantity(value) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(amount);
 }
 
+function formatReadableTokenQuantity(value, approximate = false) {
+  const amount = numberValue(value);
+  if (amount === null) return "Not reported";
+  const prefix = approximate ? "approximately " : "";
+  const absolute = Math.abs(amount);
+  if (absolute >= 1_000_000_000_000) return `${prefix}${(amount / 1_000_000_000_000).toFixed(1)} trillion tokens`;
+  if (absolute >= 1_000_000_000) return `${prefix}${(amount / 1_000_000_000).toFixed(1)} billion tokens`;
+  if (absolute >= 1_000_000) return `${prefix}${(amount / 1_000_000).toFixed(1)} million tokens`;
+  if (absolute >= 1_000) return `${prefix}${(amount / 1_000).toFixed(1)} thousand tokens`;
+  return `${prefix}${formatTokenQuantity(amount)} tokens`;
+}
+
+function formatExactTokenQuantity(value) {
+  const amount = numberValue(value);
+  if (amount === null) return "Not reported";
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format(amount);
+}
+
 function formatValue(value) {
   if (!hasValue(value)) return "Not reported";
   if (typeof value === "object") return JSON.stringify(value);
@@ -92,13 +127,24 @@ function shortAddress(address) {
   return `${address.slice(0, 6)}...${address.slice(-6)}`;
 }
 
-function displayStatus(status) {
-  return {
-    concern: "Risk detected",
-    clear: "No issue found",
-    unknown: "Unknown",
-    context: "Market information",
-  }[status] || "Unknown";
+function displayStatus(status, id, value) {
+  if (status === "concern") return "Risk detected";
+  if (status === "unknown") return "Not verified";
+  if (id === "mint-authority" || id === "freeze-authority") {
+    return authorityResult(value) === "No" ? "Disabled" : "Not verified";
+  }
+  if (id === "selling-restrictions") return "Not verified";
+  if (id === "developer-holdings" || id === "holder-concentration") return "Holdings reported";
+  if (id === "pool-reserves") return "Reserves reported";
+  if (id === "recent-selling") return "Sales recorded";
+  return status === "clear" ? "No issue found" : "Not verified";
+}
+
+function statusTone(status, label) {
+  if (status === "concern") return "concern";
+  if (label === "Disabled" || label === "Sales recorded") return "clear";
+  if (label === "Not verified") return "unknown";
+  return "context";
 }
 
 const FINDING_PRESENTATION = {
@@ -162,7 +208,7 @@ function findingResult(finding) {
     case "developer-holdings":
       return numberValue(value) === null ? "Unknown" : `${formatPercent(value)} reported`;
     case "pool-reserves":
-      return numberValue(value) === null ? "Unknown" : formatUsd(value);
+      return numberValue(value) === null ? "Unknown" : formatReadableUsd(value);
     case "recent-selling":
       return numberValue(value) === null ? "Unknown" : `${formatNumber(value)} sells in 24h`;
     default:
@@ -201,10 +247,12 @@ function makeTechnical({
 }
 
 function makeFinding({ id, status, title, summary, technical, resultDetail }) {
+  const statusLabel = displayStatus(status, id, technical && technical.value);
   return {
     id,
     status,
-    statusLabel: displayStatus(status),
+    statusLabel,
+    statusTone: statusTone(status, statusLabel),
     title,
     summary,
     technical,
@@ -297,15 +345,15 @@ function deriveMarkedHolding(percentage, supplyDenominator, priceUsd) {
 
 function markedHoldingDetail(marked, approximate = false) {
   if (!marked) return "Token quantity and marked value unavailable";
-  const quantity = `${approximate ? "~" : ""}${formatTokenQuantity(marked.tokenQuantity)} tokens`;
+  const quantity = formatReadableTokenQuantity(marked.tokenQuantity, approximate);
   if (marked.markedValueUsd === null) return `${quantity} · marked value unavailable`;
-  return `${quantity} · ${formatUsd(marked.markedValueUsd)} marked`;
+  return `${quantity} · ${approximate ? "approximately " : ""}${formatReadableUsd(marked.markedValueUsd)} marked`;
 }
 
 function markedHoldingSentence(marked) {
   if (!marked) return null;
-  if (marked.markedValueUsd === null) return `${formatTokenQuantity(marked.tokenQuantity)} tokens; the dollar value is unavailable because the current token price was not reported`;
-  return `${formatTokenQuantity(marked.tokenQuantity)} tokens, marked at ${formatUsd(marked.markedValueUsd)} at the current price`;
+  if (marked.markedValueUsd === null) return `${formatReadableTokenQuantity(marked.tokenQuantity, true)}; the dollar value is unavailable because the current token price was not reported`;
+  return `${formatReadableTokenQuantity(marked.tokenQuantity, true)}, marked at approximately ${formatReadableUsd(marked.markedValueUsd)} at the current price`;
 }
 
 function getIncludedPools(dataPayload) {
@@ -399,6 +447,44 @@ function getPoolTradingSummary(pools, tokenAddress) {
   };
 }
 
+function buildReportSummary({ tokenName, tokenSymbol, findings }) {
+  const tokenLabel = tokenSymbol ? String(tokenSymbol).toUpperCase() : tokenName;
+  const byId = (id) => findings.find((finding) => finding.id === id);
+  const sentences = [];
+  const concerns = findings.filter((finding) => finding.status === "concern");
+  const activity = byId("recent-selling");
+  const concentration = byId("holder-concentration");
+  const reserves = byId("pool-reserves");
+  const mint = byId("mint-authority");
+  const freeze = byId("freeze-authority");
+  const restrictions = byId("selling-restrictions");
+
+  concerns.forEach((finding) => {
+    if (finding.id === "freeze-authority") sentences.push("An active freeze authority could stop you from moving or selling these tokens.");
+    else if (finding.id === "mint-authority") sentences.push("An active mint authority could create more tokens and reduce each token's share.");
+    else if (finding.id === "selling-restrictions") sentences.push("CoinGecko flagged a possible selling restriction. A sale could fail.");
+    else if (finding.id === "developer-holdings") sentences.push(finding.summary);
+  });
+
+  if (activity && numberValue(activity.technical && activity.technical.value) !== null) {
+    sentences.push(`${tokenLabel} recorded ${formatNumber(activity.technical.value)} sales in the past 24 hours.`);
+  }
+  if (concentration && numberValue(concentration.technical && concentration.technical.value) !== null) {
+    sentences.push(`Its 10 largest wallet groups hold ${formatPercent(concentration.technical.value)} of its supply.`);
+  }
+  const authorities = [];
+  if (mint && mint.result === "No") authorities.push("mint");
+  if (freeze && freeze.result === "No") authorities.push("freeze");
+  if (authorities.length === 2) sentences.push("Mint and freeze authorities are disabled.");
+  else if (authorities.length === 1) sentences.push(`${authorities[0][0].toUpperCase()}${authorities[0].slice(1)} authority is disabled.`);
+  if (restrictions && restrictions.status !== "concern" && restrictions.statusTone === "unknown") sentences.push("Selling restrictions remain unverified.");
+  if (!sentences.length && reserves && numberValue(reserves.technical && reserves.technical.value) !== null) {
+    sentences.push(`Trading reserves total ${formatReadableUsd(reserves.technical.value)}.`);
+  }
+  if (!sentences.length) return `${tokenLabel} has usable findings from the available CoinGecko data.`;
+  return sentences.slice(0, 4).join(" ");
+}
+
 function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
   const infoData = info && info.payload && info.payload.data;
   const dataData = data && data.payload && data.payload.data;
@@ -434,7 +520,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "mint-authority",
         title: "We could not confirm whether more tokens can be created.",
-        summary: "CoinGecko did not report whether more tokens can be created. Missing information is not proof that this risk is absent.",
+        summary: "CoinGecko did not report whether more tokens can be created.",
         check: "Active mint authority",
         field: "data.attributes.mint_authority",
         source: sourceInfo,
@@ -447,7 +533,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "mint-authority",
           status: "concern",
           title: "Someone may be able to create more tokens.",
-          summary: "If more tokens are added, each token could become worth less because your share becomes smaller.",
+          summary: "An active mint authority could create more tokens and reduce each token's share.",
           technical: makeTechnical({
             check: "Active mint authority",
             value: mintAuthority,
@@ -463,7 +549,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "mint-authority",
           status: "clear",
           title: "CoinGecko reports no active control to create more tokens.",
-          summary: "CoinGecko reports that the mint authority is disabled.",
+          summary: "The mint authority is disabled.",
           technical: makeTechnical({
             check: "Active mint authority",
             value: mintAuthority,
@@ -480,7 +566,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "freeze-authority",
         title: "We could not confirm whether transfers can be frozen.",
-        summary: "CoinGecko did not report whether transfers can be frozen. Missing information is not proof that this risk is absent.",
+        summary: "CoinGecko did not report whether transfers can be frozen.",
         check: "Active freeze authority",
         field: "data.attributes.freeze_authority",
         source: sourceInfo,
@@ -493,7 +579,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "freeze-authority",
           status: "concern",
           title: "Someone may be able to freeze token transfers.",
-          summary: "An active freeze authority could stop you from moving or selling the tokens.",
+          summary: "An active freeze authority could stop you from moving or selling these tokens.",
           technical: makeTechnical({
             check: "Active freeze authority",
             value: freezeAuthority,
@@ -509,7 +595,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "freeze-authority",
           status: "clear",
           title: "CoinGecko reports no active transfer-freezing control.",
-          summary: "CoinGecko reports that the freeze authority is disabled.",
+          summary: "The freeze authority is disabled.",
           technical: makeTechnical({
             check: "Active freeze authority",
             value: freezeAuthority,
@@ -526,7 +612,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "holder-concentration",
         title: "We could not see how much of the supply is held by the top 10 wallets.",
-        summary: "CoinGecko did not report the top-10 wallet share. Missing information is not proof that the risk is absent.",
+        summary: "CoinGecko did not report the top-10 wallet share.",
         check: "Top-10 holder concentration",
         field: "data.attributes.holders.distribution_percentage.top_10",
         source: sourceInfo,
@@ -540,8 +626,8 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
         status: "context",
         title: `The top 10 wallets hold about ${formatPercent(topTen)} of the supply.`,
         summary: holderMarked
-          ? `The top 10 reported group is about ${markedHoldingSentence(holderMarked)}. If a large holder sells, the price could fall quickly; this shows concentration, not intent.`
-          : "CoinGecko reports the top-10 share, but the supply or current price needed to estimate token quantity and marked value was unavailable.",
+          ? `The 10 largest wallet groups hold ${markedHoldingSentence(holderMarked)}. A large sale could push the price down.`
+          : "CoinGecko did not report enough supply or price data to estimate the top-10 group's token quantity and marked value.",
         technical: makeTechnical({
           check: "Top-10 holder concentration",
           value: topTen,
@@ -553,11 +639,11 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           docsUrl: COINGECKO_INFO_DOCS,
           supporting: [
             { label: "Holder count", value: formatNumber(holderCount) },
-            { label: "Supply denominator", value: supplyDenominator ? `${formatTokenQuantity(supplyDenominator.value)} tokens (${supplyDenominator.field})` : "Not reported" },
-            { label: "Current token price", value: formatTokenPrice(tokenPrice) },
-            { label: "Estimated top-10 token quantity", value: holderMarked ? formatTokenQuantity(holderMarked.tokenQuantity) : "Not available" },
-            { label: "Estimated top-10 marked value", value: holderMarked && holderMarked.markedValueUsd !== null ? formatUsd(holderMarked.markedValueUsd) : "Not available" },
-            { label: "Returned token reserve", value: reportedReserve === null ? "Not reported" : formatUsd(reportedReserve) },
+            { label: "Supply denominator", value: supplyDenominator ? `${formatExactTokenQuantity(supplyDenominator.value)} tokens (${supplyDenominator.field})` : "Not reported" },
+            { label: "Current token price", value: formatExactUsd(tokenPrice) },
+            { label: "Estimated top-10 token quantity", value: holderMarked ? formatExactTokenQuantity(holderMarked.tokenQuantity) : "Not available" },
+            { label: "Estimated top-10 marked value", value: holderMarked && holderMarked.markedValueUsd !== null ? formatExactUsd(holderMarked.markedValueUsd) : "Not available" },
+            { label: "Returned token reserve", value: reportedReserve === null ? "Not reported" : formatExactUsd(reportedReserve) },
           ],
         }),
         resultDetail: markedHoldingDetail(holderMarked, true),
@@ -568,7 +654,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "developer-holdings",
         title: "We could not confirm how much is held by a known developer address.",
-        summary: "CoinGecko did not report a usable percentage for its identified developer address. This does not cover every wallet a team may control.",
+        summary: "CoinGecko did not report a usable percentage for its identified developer address.",
         check: "Developer-linked holdings",
         field: "data.attributes.developer_holding_percentage",
         source: sourceInfo,
@@ -584,8 +670,8 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           status: "concern",
           title: `A known developer-linked address holds about ${formatPercent(developerNumber)} of the supply.`,
           summary: developerMarked
-            ? `The identified address is about ${markedHoldingSentence(developerMarked)}. A sale could push the price down; this does not show that a sale is planned.`
-            : "CoinGecko reports a percentage for the identified developer-linked address, but the supply or current price needed to estimate its token quantity and marked value was unavailable.",
+            ? `The identified address holds ${markedHoldingSentence(developerMarked)}. A sale could push the price down.`
+            : "CoinGecko reported a percentage for the identified developer-linked address, but not enough supply or price data to estimate its quantity and marked value.",
           technical: makeTechnical({
             check: "Developer-linked holdings",
             value: developerHolding,
@@ -597,10 +683,10 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
             docsUrl: COINGECKO_INFO_DOCS,
             supporting: [
               { label: "Developer address", value: developerAddress ? shortAddress(developerAddress) : "Not reported" },
-              { label: "Supply denominator", value: supplyDenominator ? `${formatTokenQuantity(supplyDenominator.value)} tokens (${supplyDenominator.field})` : "Not reported" },
-              { label: "Current token price", value: formatTokenPrice(tokenPrice) },
-              { label: "Estimated token quantity", value: developerMarked ? formatTokenQuantity(developerMarked.tokenQuantity) : "Not available" },
-              { label: "Estimated marked value", value: developerMarked && developerMarked.markedValueUsd !== null ? formatUsd(developerMarked.markedValueUsd) : "Not available" },
+              { label: "Supply denominator", value: supplyDenominator ? `${formatExactTokenQuantity(supplyDenominator.value)} tokens (${supplyDenominator.field})` : "Not reported" },
+              { label: "Current token price", value: formatExactUsd(tokenPrice) },
+              { label: "Estimated token quantity", value: developerMarked ? formatExactTokenQuantity(developerMarked.tokenQuantity) : "Not available" },
+              { label: "Estimated marked value", value: developerMarked && developerMarked.markedValueUsd !== null ? formatExactUsd(developerMarked.markedValueUsd) : "Not available" },
             ],
           }),
           resultDetail: markedHoldingDetail(developerMarked),
@@ -610,8 +696,8 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           status: "clear",
           title: "CoinGecko reports 0% held by its known developer-linked address.",
           summary: developerMarked
-            ? `CoinGecko reports ${markedHoldingSentence(developerMarked)} for its identified developer-linked address. Other wallets or developer connections may not be included.`
-            : "CoinGecko reports 0% for its known developer-linked address, but the supply or current price needed to estimate quantity and marked value was unavailable. Other wallets or developer connections may not be included.",
+            ? `The identified address holds ${markedHoldingSentence(developerMarked)}. Other wallets or developer connections may not be included.`
+            : "The identified developer-linked address reports 0%, but not enough supply or price data to estimate quantity and marked value. Other wallets or developer connections may not be included.",
           technical: makeTechnical({
             check: "Developer-linked holdings",
             value: developerHolding,
@@ -623,10 +709,10 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
             docsUrl: COINGECKO_INFO_DOCS,
             supporting: [
               { label: "Developer address", value: developerAddress ? shortAddress(developerAddress) : "Not reported" },
-              { label: "Supply denominator", value: supplyDenominator ? `${formatTokenQuantity(supplyDenominator.value)} tokens (${supplyDenominator.field})` : "Not reported" },
-              { label: "Current token price", value: formatTokenPrice(tokenPrice) },
-              { label: "Estimated token quantity", value: developerMarked ? formatTokenQuantity(developerMarked.tokenQuantity) : "Not available" },
-              { label: "Estimated marked value", value: developerMarked && developerMarked.markedValueUsd !== null ? formatUsd(developerMarked.markedValueUsd) : "Not available" },
+              { label: "Supply denominator", value: supplyDenominator ? `${formatExactTokenQuantity(supplyDenominator.value)} tokens (${supplyDenominator.field})` : "Not reported" },
+              { label: "Current token price", value: formatExactUsd(tokenPrice) },
+              { label: "Estimated token quantity", value: developerMarked ? formatExactTokenQuantity(developerMarked.tokenQuantity) : "Not available" },
+              { label: "Estimated marked value", value: developerMarked && developerMarked.markedValueUsd !== null ? formatExactUsd(developerMarked.markedValueUsd) : "Not available" },
             ],
           }),
           resultDetail: markedHoldingDetail(developerMarked),
@@ -636,7 +722,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "pool-reserves",
         title: "We could not see a reported dollar value for the available trading reserves.",
-        summary: "CoinGecko did not report trading reserves, so this report cannot show how much trading depth is available.",
+        summary: "CoinGecko did not report trading reserves.",
         check: "Reported trading pool reserves",
         field: "data.attributes.total_reserve_in_usd / included[].attributes.reserve_in_usd",
         source: sourceData,
@@ -649,7 +735,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
         id: "pool-reserves",
         status: "context",
         title: `${reserveLabel}: ${formatUsd(reportedReserve)}.`,
-        summary: `CoinGecko reports ${formatUsd(reportedReserve)} in token-side reserves across ${formatNumber(poolSummary.poolCount)} returned pool${poolSummary.poolCount === 1 ? "" : "s"}. A sale may receive less than the displayed price because this is a changing market snapshot.`,
+        summary: `Trading reserves total ${formatReadableUsd(reportedReserve)} across ${formatNumber(poolSummary.poolCount)} returned pool${poolSummary.poolCount === 1 ? "" : "s"}. The displayed price may not be available for a sale.`,
         technical: makeTechnical({
           check: "Reported trading pool reserves",
           value: reportedReserve,
@@ -662,7 +748,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           supporting: [
             { label: "Returned pools", value: formatNumber(poolSummary.poolCount) },
             { label: "Pool used", value: poolSummary.reservePool || "Not reported" },
-            { label: "Top-10 marked value", value: holderMarked && holderMarked.markedValueUsd !== null ? formatUsd(holderMarked.markedValueUsd) : "Not available" },
+            { label: "Top-10 marked value", value: holderMarked && holderMarked.markedValueUsd !== null ? formatExactUsd(holderMarked.markedValueUsd) : "Not available" },
             { label: "Reserve comparison", value: holderMarked && holderMarked.markedValueUsd !== null && reportedReserve > 0 ? `Top-10 marked value is ${(holderMarked.markedValueUsd / reportedReserve).toFixed(1)}x the token reserve` : "Not available" },
           ],
         }),
@@ -676,7 +762,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "recent-selling",
         title: "We could not confirm recent recorded selling activity.",
-        summary: "CoinGecko did not provide enough pool activity to confirm recent sales. That does not prove selling is impossible.",
+        summary: "CoinGecko did not provide enough pool activity to confirm recent sales.",
         check: "Recent recorded selling activity",
         field: "included[].attributes.transactions.h24.sells",
         source: sourceData,
@@ -689,7 +775,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
         id: "recent-selling",
         status: "context",
         title: `${formatNumber(poolSummary.sells)} recorded token sells in the last 24 hours.`,
-        summary: `Across ${formatNumber(poolSummary.poolCount)} returned pool${poolSummary.poolCount === 1 ? "" : "s"}, CoinGecko recorded ${formatNumber(poolSummary.sells)} token sells, ${formatNumber(poolSummary.buys)} token buys and ${formatUsd(activityVolume)} in 24-hour volume. Seller counts can overlap between pools, and recorded trades do not guarantee your sale will work.`,
+        summary: `CoinGecko recorded ${formatNumber(poolSummary.sells)} sells, ${formatNumber(poolSummary.buys)} buys and ${formatReadableUsd(activityVolume)} in returned-pool volume over 24 hours. Recorded sales do not guarantee your sale will work.`,
         technical: makeTechnical({
           check: "Recent recorded selling activity",
           value: poolSummary.sells,
@@ -702,11 +788,11 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           supporting: [
             { label: "Recorded token buys", value: formatNumber(poolSummary.buys) },
             { label: "Seller counts across pools", value: formatNumber(poolSummary.sellers) },
-            { label: "24h volume across returned pools", value: formatUsd(activityVolume) },
-            { label: "CoinGecko token-wide 24h volume", value: formatUsd(dataAttributes.volume_usd && dataAttributes.volume_usd.h24) },
+            { label: "24h volume across returned pools", value: formatExactUsd(activityVolume) },
+            { label: "CoinGecko token-wide 24h volume", value: formatExactUsd(dataAttributes.volume_usd && dataAttributes.volume_usd.h24) },
           ],
         }),
-        resultDetail: `${formatNumber(poolSummary.buys)} buys · ${formatNumber(poolSummary.sellers)} seller counts · ${formatUsd(activityVolume)} volume`,
+        resultDetail: `${formatNumber(poolSummary.buys)} buys · ${formatNumber(poolSummary.sellers)} seller counts · ${formatReadableUsd(activityVolume)} volume`,
       });
 
   const restrictionValue = hasValue(honeypot) ? String(honeypot).toLowerCase() : null;
@@ -714,7 +800,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "selling-restrictions",
         title: "We could not confirm whether the token has selling restrictions.",
-        summary: "CoinGecko did not provide a conclusive selling-restriction result. This does not prove you can sell.",
+        summary: "CoinGecko did not verify whether selling is restricted.",
         check: "Possible selling restrictions",
         field: "data.attributes.is_honeypot",
         source: sourceInfo,
@@ -728,7 +814,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "selling-restrictions",
           status: "concern",
           title: "CoinGecko reports a possible restriction on selling.",
-          summary: "A possible selling restriction could make a sale fail or prevent normal selling. This automated signal is not proof.",
+          summary: "CoinGecko flagged a possible selling restriction. A sale could fail.",
           technical: makeTechnical({
             check: "Possible selling restrictions",
             value: honeypot,
@@ -744,7 +830,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "selling-restrictions",
           status: "clear",
           title: "CoinGecko did not report a selling restriction in this check.",
-          summary: "CoinGecko did not report a selling restriction in this check. That is not a guarantee your sale will succeed.",
+          summary: "CoinGecko did not flag a selling restriction in this check.",
           technical: makeTechnical({
             check: "Possible selling restrictions",
             value: honeypot,
@@ -791,29 +877,13 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     summary[finding.status] = (summary[finding.status] || 0) + 1;
     return summary;
   }, { concern: 0, clear: 0, context: 0, unknown: 0 });
-  let lead;
-  if (concerns.length) {
-    lead = {
-      status: "concern",
-      label: "Potential concern",
-      title: concerns[0].title,
-      summary: concerns[0].summary,
-    };
-  } else if (unknowns.length) {
-    lead = {
-      status: "unknown",
-      label: "Important information is missing",
-      title: "This report cannot rule out every risk.",
-      summary: "Some CoinGecko fields were unavailable for this token. We keep missing information unknown instead of calling it safe.",
-    };
-  } else {
-    lead = {
-      status: "context",
-      label: "What CoinGecko reports",
-      title: "Here is the evidence to consider before buying.",
-      summary: "This report shows what CoinGecko found and what it could not prove. It does not issue an overall safety score.",
-    };
-  }
+  const completed = allFindings.filter((finding) => finding.status !== "unknown").length;
+  const lead = {
+    status: concerns.length ? "concern" : unknowns.length ? "unknown" : "context",
+    label: "Your report summary",
+    title: `${completed} of ${allFindings.length} checks complete.`,
+    summary: buildReportSummary({ tokenName, tokenSymbol, findings: allFindings }),
+  };
 
   const endpointStatus = {
     info: info ? info.status : "unknown",
@@ -1020,22 +1090,12 @@ function flattenReportFindings(report) {
     });
 }
 
-function reportHeadlineForFindings(findings) {
-  const concern = findings.find((finding) => finding.status === "concern");
-  if (concern) {
-    const messages = {
-      "freeze-authority": ["You may not be able to move or sell these tokens.", "CoinGecko reports an active freeze authority. That capability could stop transfers when you need to move or sell."],
-      "mint-authority": ["The token supply may be able to grow.", "CoinGecko reports an active mint authority. Creating more tokens could make each existing token represent a smaller share."],
-      "selling-restrictions": ["Selling may be restricted.", "CoinGecko reports a selling-restriction indicator. Review the evidence before risking money."],
-      "developer-holdings": ["A known developer-linked address could affect the price.", concern.summary || "CoinGecko reports holdings for an identified developer-linked address; this does not prove a sale is planned."],
-    };
-    return messages[concern.id] || ["One capability needs your attention.", concern.summary || "CoinGecko reported a finding that may affect your money."];
-  }
-  const unknown = findings.find((finding) => finding.status === "unknown");
-  if (unknown) {
-    return ["Some information is still missing.", `${unknown.technicalLabel || "One risk check"} is unknown because CoinGecko did not provide enough information. Missing information is not proof that the risk is absent.`];
-  }
-  return ["Review the evidence before you risk your money.", "No capability-level risk was reported by these checks. Market conditions can change, and this report does not guarantee a safe, profitable or sellable token."];
+function reportHeadlineForFindings(report, findings) {
+  const completed = findings.filter((finding) => finding.status !== "unknown").length;
+  return [
+    report.lead && report.lead.title ? report.lead.title : `${completed} of ${findings.length} checks complete.`,
+    report.lead && report.lead.summary ? report.lead.summary : "CoinGecko returned the available findings for this token.",
+  ];
 }
 
 async function createPdf(report) {
@@ -1069,8 +1129,8 @@ async function createPdf(report) {
   let page;
   let y;
 
-  const statusColor = (status) => status === "concern" ? colors.rust : status === "clear" ? colors.green : status === "context" ? colors.amber : colors.soft;
-  const statusFill = (status) => status === "concern" ? colors.rustSoft : status === "clear" ? colors.greenSoft : status === "context" ? colors.amberSoft : colors.unknownSoft;
+  const statusColor = (status) => status === "concern" ? colors.rust : status === "clear" ? colors.green : colors.soft;
+  const statusFill = (status) => status === "concern" ? colors.rustSoft : status === "clear" ? colors.greenSoft : status === "context" ? colors.paper : colors.unknownSoft;
   const topicFill = {
     "selling-restrictions": rgb(1, 0.941, 0.91),
     "holder-concentration": rgb(1, 0.969, 0.85),
@@ -1212,19 +1272,20 @@ async function createPdf(report) {
     const question = finding.question || finding.title || "This check is unavailable.";
     const summary = finding.summary || "No plain-English explanation was reported.";
     const detail = finding.resultDetail || "";
-    const leftX = cardX + 48;
-    const leftWidth = cardWidth - 62;
+    const leftX = cardX + 60;
+    const leftWidth = cardWidth - 74;
     const questionLines = wrapMeasured(question, bold, 9.2, leftWidth);
     const measured = measureFindingCard(finding, cardWidth);
     const { summaryLines, detailLines, cardHeight } = measured;
     const cardBottom = cardTop - cardHeight;
-    page.drawRectangle({ x: cardX, y: cardBottom, width: cardWidth, height: cardHeight, color: statusFill(finding.status), borderColor: finding.status === "concern" ? colors.rust : colors.line, borderWidth: 0.7 });
-    if (finding.status === "concern") page.drawRectangle({ x: cardX, y: cardBottom, width: 3, height: cardHeight, color: colors.rust });
-    drawTopicIcon(finding.id, cardX + 12, cardTop - 46, 32);
+    const tone = finding.statusTone || statusTone(finding.status, finding.statusLabel || "");
+    page.drawRectangle({ x: cardX, y: cardBottom, width: cardWidth, height: cardHeight, color: statusFill(tone), borderColor: tone === "concern" ? colors.rust : colors.line, borderWidth: 0.7 });
+    if (tone === "concern") page.drawRectangle({ x: cardX, y: cardBottom, width: 3, height: cardHeight, color: colors.rust });
+    drawTopicIcon(finding.id, cardX + 12, cardTop - 58, 48);
     page.drawText(finding.technicalLabel || technical.check || "Technical check", { font: regular, size: 6.8, color: colors.soft, x: leftX, y: cardTop - 14 });
     const status = finding.statusLabel || displayStatus(finding.status);
     const statusWidth = bold.widthOfTextAtSize(status, 6.8);
-    page.drawText(status, { font: bold, size: 6.8, color: statusColor(finding.status), x: cardX + cardWidth - statusWidth - 12, y: cardTop - 14 });
+    page.drawText(status, { font: bold, size: 6.8, color: statusColor(tone), x: cardX + cardWidth - statusWidth - 12, y: cardTop - 14 });
     let contentY = cardTop - 26;
     for (const questionLine of questionLines) {
       page.drawText(questionLine, { font: bold, size: 9.2, color: colors.ink, x: leftX, y: contentY });
@@ -1236,7 +1297,7 @@ async function createPdf(report) {
       contentY -= 8.7;
     }
     const resultY = cardBottom + 10 + Math.max(0, detailLines.length - 1) * 7;
-    page.drawText(result, { font: bold, size: 9.4, color: statusColor(finding.status), x: cardX + 12, y: resultY });
+    page.drawText(result, { font: bold, size: 9.4, color: statusColor(tone), x: cardX + 12, y: resultY });
     let detailY = resultY;
     const resultWidth = bold.widthOfTextAtSize(result, 9.4);
     for (const detailLine of detailLines) {
@@ -1260,7 +1321,7 @@ async function createPdf(report) {
   y -= 12;
 
   const findings = flattenReportFindings(report);
-  const [headline, headlineSummary] = reportHeadlineForFindings(findings);
+  const [headline, headlineSummary] = reportHeadlineForFindings(report, findings);
   const headlineLines = wrapMeasured(headline, serifBold, 14, contentWidth - 54);
   const headlineSummaryLines = wrapMeasured(headlineSummary, regular, 8.5, contentWidth - 54);
   const headlineHeight = Math.max(74, 28 + headlineLines.length * 16 + headlineSummaryLines.length * 11);
@@ -1269,7 +1330,7 @@ async function createPdf(report) {
   const headlineBottom = y - headlineHeight;
   page.drawRectangle({ x: margin, y: headlineBottom, width: contentWidth, height: headlineHeight, color: colors.paper, borderColor: colors.line, borderWidth: 0.8 });
   page.drawRectangle({ x: margin, y: headlineBottom, width: 4, height: headlineHeight, color: colors.signal });
-  page.drawText("WHAT THIS MEANS FIRST", { font: bold, size: 7.2, color: colors.green, x: margin + 18, y: headlineTop - 17 });
+  page.drawText("YOUR REPORT SUMMARY", { font: bold, size: 7.2, color: colors.green, x: margin + 18, y: headlineTop - 17 });
   let headlineY = headlineTop - 34;
   for (const headlineLine of headlineLines) {
     page.drawText(headlineLine, { font: serifBold, size: 14, color: colors.ink, x: margin + 18, y: headlineY });

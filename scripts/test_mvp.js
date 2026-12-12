@@ -129,9 +129,18 @@ async function main() {
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").technical.displayValue, "6");
     assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").question, "Can someone freeze my tokens?");
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").result, "6 sells in 24h");
-    assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").resultDetail, "~615,000 tokens · $307.50K marked");
-    assert.equal(finding(livePayload.report, "sudden-price-loss", "developer-holdings").resultDetail, "125,000 tokens · $62.50K marked");
+    assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").resultDetail, "approximately 615.0 thousand tokens · approximately $307.50 thousand marked");
+    assert.equal(finding(livePayload.report, "sudden-price-loss", "developer-holdings").resultDetail, "125.0 thousand tokens · $62.50 thousand marked");
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").resultDetail, "8 buys · 3 seller counts · $777.00 volume");
+    assert.equal(livePayload.report.lead.label, "Your report summary");
+    assert.equal(livePayload.report.lead.title, "6 of 7 checks complete.");
+    assert.match(livePayload.report.lead.summary, /6 sales/);
+    assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").statusLabel, "Disabled");
+    assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").statusTone, "clear");
+    assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").statusLabel, "Holdings reported");
+    assert.equal(finding(livePayload.report, "getting-money-back", "pool-reserves").statusLabel, "Reserves reported");
+    assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").statusLabel, "Sales recorded");
+    assert.equal(finding(livePayload.report, "getting-money-back", "selling-restrictions").statusLabel, "Not verified");
     assert.deepEqual(livePayload.report.counts, { concern: 2, clear: 1, context: 3, unknown: 1 });
     assert.equal(JSON.stringify(livePayload).includes("fixture-key"), false);
 
@@ -185,8 +194,8 @@ async function main() {
       checkedAt: "2026-12-12T00:00:00Z",
       checkAgainUrl: "https://example.com/?address=test",
     });
-    assert.equal(finding(noPrice, "sudden-price-loss", "holder-concentration").resultDetail, "~615,000 tokens · marked value unavailable");
-    assert.equal(finding(noPrice, "sudden-price-loss", "developer-holdings").resultDetail, "125,000 tokens · marked value unavailable");
+    assert.equal(finding(noPrice, "sudden-price-loss", "holder-concentration").resultDetail, "approximately 615.0 thousand tokens · marked value unavailable");
+    assert.equal(finding(noPrice, "sudden-price-loss", "developer-holdings").resultDetail, "125.0 thousand tokens · marked value unavailable");
 
     const pdf = await handler._test.createPdf(direct);
     assert.equal(Buffer.from(pdf).subarray(0, 4).toString("ascii"), "%PDF");

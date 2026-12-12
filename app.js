@@ -115,7 +115,7 @@ function clearReportState({ clearUrl = false } = {}) {
   liveShell.hidden = true;
   liveContent.innerHTML = "";
   liveStatus.textContent = "";
-  reportTitle.textContent = "What could happen to my money?";
+  reportTitle.textContent = "What could happen to your money?";
   reportActions.hidden = true;
   if (clearUrl) {
     const url = new URL(window.location.href);
@@ -242,35 +242,17 @@ function findingTopicIcon(id) {
   return icons[id] || icons["selling-restrictions"];
 }
 
-function getReportHeadline(findings) {
-  const concern = findings.find((finding) => finding.status === "concern");
-  if (concern) {
-    const messages = {
-      "freeze-authority": ["You may not be able to move or sell these tokens.", "CoinGecko reports an active freeze authority. That capability could stop transfers when you need to move or sell."],
-      "mint-authority": ["The token supply may be able to grow.", "CoinGecko reports an active mint authority. Creating more tokens could make each existing token represent a smaller share."],
-      "selling-restrictions": ["Selling may be restricted.", "CoinGecko reports a selling-restriction indicator. Treat this as a reason to pause and review the evidence before risking money."],
-      "developer-holdings": ["A known developer-linked address could affect the price.", concern.summary || "CoinGecko reports holdings for an identified developer-linked address; this does not prove a sale is planned."],
-    };
-    const message = messages[concern.id] || ["One capability needs your attention.", concern.summary || "CoinGecko reported a finding that may affect your money."];
-    return { label: "Start with this risk", title: message[0], summary: message[1] };
-  }
-  const unknown = findings.find((finding) => finding.status === "unknown");
-  if (unknown) {
-    return {
-      label: "An important question remains",
-      title: "Some information is still missing.",
-      summary: `${unknown.technicalLabel || "One risk check"} is unknown because CoinGecko did not provide enough information. Missing information is not proof that the risk is absent.`,
-    };
-  }
+function getReportHeadline(report, findings) {
+  const completed = findings.filter((finding) => finding.status !== "unknown").length;
   return {
-    label: "Market context, not a safety verdict",
-    title: "Review the evidence before you risk your money.",
-    summary: "No capability-level risk was reported by these checks. Market conditions can change, and this report does not guarantee a safe, profitable or sellable token.",
+    label: "Your report summary",
+    title: report.lead?.title || `${completed} of ${findings.length} checks complete.`,
+    summary: report.lead?.summary || "CoinGecko returned the available findings for this token.",
   };
 }
 
-function renderReportHeadline(findings) {
-  const headline = getReportHeadline(findings);
+function renderReportHeadline(report, findings) {
+  const headline = getReportHeadline(report, findings);
   return `<div class="report-headline">
     <div class="report-headline-copy"><p class="report-headline-label">${escapeHtml(headline.label)}</p><h2>${escapeHtml(headline.title)}</h2><p>${escapeHtml(headline.summary)}</p></div>
     <div class="report-inspector" aria-hidden="true">${renderInspectorMascot()}</div>
@@ -282,15 +264,16 @@ function renderFinding(finding) {
   const question = finding.question || finding.title || "This check is unavailable.";
   const technicalLabel = finding.technicalLabel || technical.check || "Technical check";
   const statusLabel = finding.statusLabel || "Unknown";
+  const statusTone = finding.statusTone || finding.status;
   return `<article class="finding-card finding-${escapeHtml(finding.status)}">
-    <div class="finding-card-top"><span class="finding-topic-icon topic-${escapeHtml(finding.id)}" aria-hidden="true">${findingTopicIcon(finding.id)}</span><span class="finding-card-status ${escapeHtml(finding.status)}">${riskIcon(finding.status)}<span>${escapeHtml(statusLabel)}</span></span></div>
+    <div class="finding-card-top"><span class="finding-topic-icon topic-${escapeHtml(finding.id)}" aria-hidden="true">${findingTopicIcon(finding.id)}</span><span class="finding-card-status ${escapeHtml(statusTone)}">${riskIcon(statusTone)}<span>${escapeHtml(statusLabel)}</span></span></div>
     <div class="finding-card-main">
       <p class="finding-technical-label">${escapeHtml(technicalLabel)}</p>
       <h3 class="finding-question">${escapeHtml(question)}</h3>
       <p class="finding-summary">${escapeHtml(finding.summary || "No plain-English explanation was reported.")}</p>
       ${renderTechnicalEvidence(finding)}
     </div>
-    <div class="finding-result ${escapeHtml(finding.status)}">
+    <div class="finding-result ${escapeHtml(statusTone)}">
       <strong>${escapeHtml(findingResult(finding))}</strong>
       ${finding.resultDetail ? `<span class="finding-result-detail">${escapeHtml(finding.resultDetail)}</span>` : ""}
     </div>
@@ -322,7 +305,7 @@ function renderReport(report) {
 
     ${report.partial ? `<div class="report-note partial-note"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12 3.5 21 20H3l9-16.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><path d="M12 9v4.5M12 17.1v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg><p>Some CoinGecko information was unavailable. The affected checks stay unknown instead of being treated as safe.</p></div>` : ""}
 
-    ${renderReportHeadline(findings)}
+    ${renderReportHeadline(report, findings)}
 
     <div class="report-findings"><div class="finding-card-grid">${findings.map(renderFinding).join("")}</div></div>
 
@@ -462,7 +445,7 @@ async function loadReport(address, { updateUrl = true, shouldScroll = true } = {
     activeReport = payload.report;
     renderReport(activeReport);
     setMascotState("ready");
-    reportTitle.textContent = "Your report: what could happen to my money?";
+    reportTitle.textContent = "What could happen to your money?";
     liveStatus.textContent = `Latest report checked ${formatDate(activeReport.checkedAt)}.`;
     reportActions.hidden = false;
     if (shouldScroll) scrollToReport();
