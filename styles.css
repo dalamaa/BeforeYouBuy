@@ -269,13 +269,17 @@ h1 {
   color: var(--white);
 }
 
+.check-card form {
+  position: relative;
+}
+
 .inspector-mascot {
   position: absolute;
-  top: -40px;
-  right: 24px;
+  top: -104px;
+  right: 8px;
   z-index: 2;
-  width: 120px;
-  height: 99px;
+  width: 138px;
+  height: 114px;
   pointer-events: none;
 }
 
@@ -306,17 +310,43 @@ h1 {
 
 .inspector-mascot-caption {
   position: absolute;
-  right: -8px;
-  bottom: -4px;
+  top: 0;
+  left: -67px;
+  z-index: 1;
   padding: 4px 7px;
   border: 1px solid #d6aa32;
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--signal-soft);
   color: var(--ink);
   font-size: 0.61rem;
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
+}
+
+.inspector-mascot-caption::after {
+  position: absolute;
+  right: -7px;
+  bottom: 5px;
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 7px solid #d6aa32;
+  content: "";
+}
+
+.inspector-mascot-caption::before {
+  position: absolute;
+  right: -5px;
+  bottom: 5px;
+  z-index: 1;
+  width: 0;
+  height: 0;
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 6px solid var(--signal-soft);
+  content: "";
 }
 
 .check-card::before {
@@ -1542,15 +1572,15 @@ h1 {
   }
 
   .inspector-mascot {
-    top: -32px;
-    right: 15px;
-    width: 102px;
-    height: 84px;
+    top: -48px;
+    right: 6px;
+    width: 90px;
+    height: 74px;
   }
 
   .inspector-mascot-caption {
-    right: -4px;
-    bottom: -5px;
+    top: 34px;
+    left: -53px;
     padding: 3px 5px;
     font-size: 0.55rem;
   }
