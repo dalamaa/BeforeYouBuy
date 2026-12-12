@@ -14,15 +14,20 @@
   <body class="demo-page">
     <div class="site-shell">
       <header class="site-header" aria-label="Main navigation">
-        <a class="wordmark" href="/" aria-label="BeforeYouBuy home">
-          <span class="wordmark-mark" aria-hidden="true"></span>
-          <span>BeforeYouBuy</span>
-        </a>
+        <div class="header-brand-group">
+          <a class="wordmark" href="/" aria-label="BeforeYouBuy home">
+            <span class="wordmark-mark" aria-hidden="true"></span>
+            <span>BeforeYouBuy</span>
+          </a>
+          <a class="header-demo-link" href="/demo/" aria-current="page">
+            Try the demo
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none"><path d="M4 10h11m-4.5-4.5L15 10l-4.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </a>
+        </div>
 
         <nav class="main-nav" aria-label="Primary">
           <a href="/#how-it-works">How it works</a>
           <a href="/sample-report.html">What you’ll see</a>
-          <a href="/demo/" aria-current="page">Live demo</a>
         </nav>
 
         <a class="header-action" href="/#check-form">Check a token</a>
@@ -43,77 +48,7 @@
             <p>Anyone can create a token using a recognizable name or image. BeforeYouBuy checks the token's data, but it cannot verify whether a company or public figure endorses it.</p>
           </aside>
 
-          <div class="demo-grid">
-            <article class="demo-token-card">
-              <div class="demo-token-topline">
-                <div class="demo-token-logo" data-fallback="COCA">
-                  <span aria-hidden="true">COCA</span>
-                  <img src="https://assets.geckoterminal.com/584agytel4k0xqam730kjlyt42pm" alt="Coca-Cola token logo" loading="lazy" referrerpolicy="no-referrer" />
-                </div>
-                <span class="demo-token-kind">Familiar name</span>
-              </div>
-              <h3>Coca-Cola <span>COCA-COLA</span></h3>
-              <p class="demo-token-address" title="zSeMJ35cs64gxDJ8L1BUUYxqMyVUWQcsDtnFmPWpump">zSeMJ…PWpump</p>
-              <p class="demo-token-description">A name you recognize. But what do you actually know about this token?</p>
-              <a class="demo-check-button" href="/?address=zSeMJ35cs64gxDJ8L1BUUYxqMyVUWQcsDtnFmPWpump#report-preview">Check this token <span aria-hidden="true">→</span></a>
-            </article>
-
-            <article class="demo-token-card">
-              <div class="demo-token-topline">
-                <div class="demo-token-logo" data-fallback="SOL">
-                  <span aria-hidden="true">SOL</span>
-                  <img src="https://coin-images.coingecko.com/coins/images/21629/large/solana.jpg?1696520989" alt="Wrapped SOL logo" loading="lazy" referrerpolicy="no-referrer" />
-                </div>
-                <span class="demo-token-kind">Established</span>
-              </div>
-              <h3>Wrapped SOL <span>SOL</span></h3>
-              <p class="demo-token-address" title="So11111111111111111111111111111111111111112">So1111…111112</p>
-              <p class="demo-token-description">See what the report reveals about an established cryptocurrency.</p>
-              <a class="demo-check-button" href="/?address=So11111111111111111111111111111111111111112#report-preview">Check this token <span aria-hidden="true">→</span></a>
-            </article>
-
-            <article class="demo-token-card">
-              <div class="demo-token-topline">
-                <div class="demo-token-logo" data-fallback="USDC">
-                  <span aria-hidden="true">USDC</span>
-                  <img src="https://coin-images.coingecko.com/coins/images/6319/large/USDC.png?1769615602" alt="USD Coin logo" loading="lazy" referrerpolicy="no-referrer" />
-                </div>
-                <span class="demo-token-kind">Widely used</span>
-              </div>
-              <h3>USD Coin <span>USDC</span></h3>
-              <p class="demo-token-address" title="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">EPjFW…TDt1v</p>
-              <p class="demo-token-description">Find out whether someone can create more tokens or freeze them.</p>
-              <a class="demo-check-button" href="/?address=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v#report-preview">Check this token <span aria-hidden="true">→</span></a>
-            </article>
-
-            <article class="demo-token-card">
-              <div class="demo-token-topline">
-                <div class="demo-token-logo" data-fallback="BONK">
-                  <span aria-hidden="true">BONK</span>
-                  <img src="https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg?1696527587" alt="Bonk logo" loading="lazy" referrerpolicy="no-referrer" />
-                </div>
-                <span class="demo-token-kind">Popular meme token</span>
-              </div>
-              <h3>BONK <span>BONK</span></h3>
-              <p class="demo-token-address" title="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">DezXAZ…PB263</p>
-              <p class="demo-token-description">Discover how much of the supply the largest holders control.</p>
-              <a class="demo-check-button" href="/?address=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263#report-preview">Check this token <span aria-hidden="true">→</span></a>
-            </article>
-
-            <article class="demo-token-card">
-              <div class="demo-token-topline">
-                <div class="demo-token-logo" data-fallback="DJT">
-                  <span aria-hidden="true">DJT</span>
-                  <img src="https://assets.geckoterminal.com/0f6sr6thz8u5747ou8q7pe1zybzz" alt="Don't Jeet This token logo" loading="lazy" referrerpolicy="no-referrer" />
-                </div>
-                <span class="demo-token-kind">Familiar imagery</span>
-              </div>
-              <h3>Don't Jeet This <span>DJT</span></h3>
-              <p class="demo-token-address" title="4KQQryJ97msTZFAhJSeYACLH8RmgAjQuLpN2NZTRpump">4KQQry…TRpump</p>
-              <p class="demo-token-description">Recognize the face? Find out what the token's data actually tells you.</p>
-              <a class="demo-check-button" href="/?address=4KQQryJ97msTZFAhJSeYACLH8RmgAjQuLpN2NZTRpump#report-preview">Check this token <span aria-hidden="true">→</span></a>
-            </article>
-          </div>
+          <div class="demo-grid" id="demo-grid"></div>
 
           <p class="demo-affiliation-note">Token names and images are displayed as listed by the data provider. Affiliation with referenced brands or individuals has not been verified.</p>
         </section>
@@ -139,6 +74,7 @@
         </div>
       </footer>
     </div>
+    <script src="../demo-config.js"></script>
     <script src="demo.js"></script>
   </body>
 </html>

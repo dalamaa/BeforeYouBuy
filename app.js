@@ -9,8 +9,17 @@ const liveShell = document.querySelector("#live-report-shell");
 const liveContent = document.querySelector("#live-report-content");
 const liveStatus = document.querySelector("#live-report-status");
 const reportActions = document.querySelector(".report-actions");
-const nativeShareButton = document.querySelector("#native-share-button");
-const copyReportButton = document.querySelector("#copy-report-link");
+const demoNavigation = document.querySelector("#demo-report-navigation");
+const openShareDialogButton = document.querySelector("#open-share-dialog");
+const shareDialog = document.querySelector("#share-dialog");
+const closeShareDialogButton = document.querySelector("#close-share-dialog");
+const sharePlatformLinks = document.querySelector("#share-platform-links");
+const moreShareOptionsButton = document.querySelector("#more-share-options");
+const shareImagePreview = document.querySelector("#share-image-preview");
+const shareImageStatus = document.querySelector("#share-image-status");
+const downloadShareImageLink = document.querySelector("#download-share-image");
+const shareImageButton = document.querySelector("#share-image-button");
+const copyShareImageButton = document.querySelector("#copy-share-image-button");
 const downloadPdfButton = document.querySelector("#download-pdf-button");
 const exampleTokenButton = document.querySelector("#try-example-button");
 const inspectorMascot = document.querySelector(".inspector-mascot");
@@ -23,6 +32,15 @@ const EXAMPLE_TOKEN_ADDRESS = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
 let activeReport = null;
 let isChecking = false;
 let toastTimer;
+let reportRequestId = 0;
+let activeDemoMode = false;
+let activeDemoIndex = null;
+let shareDialogReturnFocus = null;
+let shareImageBlob = null;
+let shareImageObjectUrl = null;
+
+const DEMO_TOKENS = Array.isArray(window.BEFORE_YOU_BUY_DEMO_TOKENS) ? window.BEFORE_YOU_BUY_DEMO_TOKENS : [];
+const DEMO_INDEX_BY_ADDRESS = new Map(DEMO_TOKENS.map((token, index) => [token.address, index]));
 
 const MASCOT_STATES = {
   idle: "Hand me the address.",
@@ -121,6 +139,7 @@ function clearReportState({ clearUrl = false } = {}) {
   if (clearUrl) {
     const url = new URL(window.location.href);
     url.searchParams.delete("address");
+    url.searchParams.delete("demo");
     window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
   }
 }
@@ -131,6 +150,43 @@ function getShareUrl(address) {
   url.search = "";
   url.searchParams.set("address", address);
   return url.toString();
+}
+
+function getReportUrl(address, demo = false) {
+  const url = new URL(window.location.href);
+  url.hash = "report-preview";
+  url.search = "";
+  url.searchParams.set("address", address);
+  if (demo) url.searchParams.set("demo", "1");
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
+function renderDemoNavigation({ loading = false } = {}) {
+  if (!demoNavigation || !activeDemoMode || !DEMO_TOKENS.length || activeDemoIndex === null) {
+    if (demoNavigation) {
+      demoNavigation.hidden = true;
+      demoNavigation.innerHTML = "";
+    }
+    return;
+  }
+  const current = DEMO_TOKENS[activeDemoIndex];
+  demoNavigation.hidden = false;
+  demoNavigation.innerHTML = `<span class="demo-report-navigation-label">Live demo</span>
+    <div class="demo-report-tabs" role="tablist" aria-label="Live demo tokens">
+      ${DEMO_TOKENS.map((token, index) => `<button class="demo-report-tab" type="button" role="tab" data-demo-index="${index}" aria-selected="${index === activeDemoIndex ? "true" : "false"}" aria-current="${index === activeDemoIndex ? "true" : "false"}"${index === activeDemoIndex && loading ? " aria-busy=\"true\"" : ""}>${escapeHtml(token.symbol || token.name)}</button>`).join("")}
+    </div>
+    <div class="demo-report-navigation-controls">
+      <button class="demo-report-step" type="button" data-demo-direction="previous" aria-label="Previous demo token"${activeDemoIndex === 0 ? " disabled" : ""}>‹</button>
+      <span class="demo-report-position">${activeDemoIndex + 1} of ${DEMO_TOKENS.length}${loading ? " · checking" : ""}</span>
+      <button class="demo-report-step" type="button" data-demo-direction="next" aria-label="Next demo token"${activeDemoIndex === DEMO_TOKENS.length - 1 ? " disabled" : ""}>›</button>
+    </div>
+    <a class="demo-report-all" href="/demo/">All demo tokens</a>`;
+  if (current) demoNavigation.setAttribute("aria-label", `Live demo navigation, ${current.name}`);
+}
+
+function demoIndexForAddress(address) {
+  const index = DEMO_INDEX_BY_ADDRESS.get(address);
+  return Number.isInteger(index) ? index : null;
 }
 
 function formatDate(value) {
@@ -357,7 +413,7 @@ function showReportError(message, { code = "temporary", shouldScroll = true } = 
 async function copyText(value) {
   if (navigator.clipboard && window.isSecureContext) {
     await navigator.clipboard.writeText(value);
-    return;
+    return true;
   }
   const helper = document.createElement("textarea");
   helper.value = value;
@@ -366,36 +422,297 @@ async function copyText(value) {
   helper.style.opacity = "0";
   document.body.appendChild(helper);
   helper.select();
-  document.execCommand("copy");
+  const copied = document.execCommand("copy");
   helper.remove();
+  if (!copied) throw new Error("Copy was not available.");
+  return true;
+}
+
+function shareLabel(report = activeReport) {
+  if (!report || !report.token) return "this token";
+  const symbol = report.token.symbol ? ` (${report.token.symbol.toUpperCase()})` : "";
+  return `${report.token.name || "This token"}${symbol}`;
+}
+
+function shareMessage(report = activeReport) {
+  const shareUrl = getShareUrl(report.token.address);
+  const verdict = report.lead?.title || "The report has findings to review";
+  return `I checked ${shareLabel(report)} using BeforeYouBuy.\n\nVerdict: ${verdict}\n\nSee the findings before risking your money: ${shareUrl}`;
+}
+
+function shareIcon(type) {
+  const icons = {
+    whatsapp: `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M20 11.5a8 8 0 0 1-11.9 7L4 20l1.5-3.9A8 8 0 1 1 20 11.5Z" stroke="currentColor" stroke-width="1.7"/><path d="M9 8.5c.3-.4.7-.4 1-.1l.8 1c.2.3.2.6-.1.9l-.5.4c.6 1.1 1.5 1.9 2.6 2.5l.4-.5c.2-.3.6-.3.9-.1l1 .7c.3.2.4.6.2.9-.4.7-1.1 1-1.9.8-2.8-.8-5-3-5.8-5.8-.2-.8.1-1.5.8-1.9Z" fill="currentColor"/></svg>`,
+    x: `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m5 4 14 16M19 4 5 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`,
+    telegram: `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m20 4-3.1 16-5.1-4.1-2.7 2.6.3-4.1L16.8 7l-8.7 5.4-4.1-1.3L20 4Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>`,
+    email: `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="1.8" stroke="currentColor" stroke-width="1.6"/><path d="m4.5 7 7.5 6 7.5-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    copy: `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><rect x="8" y="8" width="10" height="11" rx="1.5" stroke="currentColor" stroke-width="1.6"/><path d="M15 8V6.5A1.5 1.5 0 0 0 13.5 5h-7A1.5 1.5 0 0 0 5 6.5v9A1.5 1.5 0 0 0 6.5 17H8" stroke="currentColor" stroke-width="1.6"/></svg>`,
+  };
+  return icons[type] || icons.copy;
+}
+
+function renderSharePlatformLinks() {
+  if (!sharePlatformLinks || !activeReport) return;
+  const url = getShareUrl(activeReport.token.address);
+  const message = shareMessage(activeReport);
+  const messageWithoutUrl = message.replace(`\n\nSee the findings before risking your money: ${url}`, "");
+  const subject = `BeforeYouBuy findings for ${shareLabel(activeReport)}`;
+  sharePlatformLinks.innerHTML = `
+    <a class="share-platform-link" href="https://wa.me/?text=${encodeURIComponent(message)}" target="_blank" rel="noreferrer">${shareIcon("whatsapp")}<span>WhatsApp</span></a>
+    <a class="share-platform-link" href="https://twitter.com/intent/tweet?text=${encodeURIComponent(message)}" target="_blank" rel="noreferrer">${shareIcon("x")}<span>X / Twitter</span></a>
+    <a class="share-platform-link" href="https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(messageWithoutUrl)}" target="_blank" rel="noreferrer">${shareIcon("telegram")}<span>Telegram</span></a>
+    <a class="share-platform-link" href="mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}">${shareIcon("email")}<span>Email</span></a>
+    <button class="share-platform-copy" type="button" id="copy-share-link">${shareIcon("copy")}<span>Copy link</span></button>`;
+  sharePlatformLinks.querySelector("#copy-share-link")?.addEventListener("click", async () => {
+    try {
+      await copyText(url);
+      showToast("Share link copied. It will load a fresh check.");
+    } catch {
+      showToast("Copy was not available on this device.");
+    }
+  });
+}
+
+function wrapCanvasText(context, value, maxWidth) {
+  const words = String(value || "").split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = "";
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && context.measureText(candidate).width > maxWidth) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = candidate;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [""];
+}
+
+function drawCanvasLines(context, value, x, y, maxWidth, lineHeight, maxLines = 4) {
+  const lines = wrapCanvasText(context, value, maxWidth).slice(0, maxLines);
+  lines.forEach((line, index) => context.fillText(line, x, y + index * lineHeight));
+  return lines.length;
+}
+
+function canvasRoundedRect(context, x, y, width, height, radius) {
+  context.beginPath();
+  context.roundRect(x, y, width, height, radius);
+  context.fill();
+}
+
+function reportStatusTone(report) {
+  const status = report.lead?.status || report.assessment?.status;
+  return status === "concern" || status === "heightened" ? "concern" : status === "clear" ? "clear" : "context";
+}
+
+function loadImageForShare(src) {
+  return new Promise((resolve, reject) => {
+    if (!src) return reject(new Error("No image available"));
+    const image = new Image();
+    image.crossOrigin = "anonymous";
+    const timer = window.setTimeout(() => reject(new Error("Image timed out")), 2500);
+    image.onload = () => {
+      window.clearTimeout(timer);
+      resolve(image);
+    };
+    image.onerror = () => {
+      window.clearTimeout(timer);
+      reject(new Error("Image could not be loaded"));
+    };
+    image.src = src;
+  });
+}
+
+async function generateShareImage(report) {
+  if (!shareImagePreview || !downloadShareImageLink) return;
+  if (!window.HTMLCanvasElement) throw new Error("Image generation is not supported here.");
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1350;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Image generation is not supported here.");
+  const colors = { paper: "#fff8e9", ink: "#14243a", soft: "#526176", signal: "#f2c84b", green: "#1d7660", rust: "#b55a40", blue: "#e5f0f3", line: "#d8dfd9" };
+  context.fillStyle = colors.paper;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = colors.signal;
+  context.fillRect(72, 70, 38, 38);
+  context.strokeStyle = colors.ink;
+  context.lineWidth = 6;
+  context.strokeRect(72, 70, 38, 38);
+  context.fillStyle = colors.ink;
+  context.font = "700 36px Arial, sans-serif";
+  context.fillText("BeforeYouBuy", 132, 101);
+  context.fillStyle = colors.soft;
+  context.font = "600 18px Arial, sans-serif";
+  context.fillText(report.isFictional ? "Example report · Simulated data" : "Live report · CoinGecko data", 72, 154);
+
+  let image = null;
+  try { image = await loadImageForShare(report.token.imageUrl); } catch { image = null; }
+  const tokenX = 72;
+  const tokenY = 205;
+  context.fillStyle = colors.blue;
+  context.beginPath();
+  context.arc(tokenX + 49, tokenY + 49, 49, 0, Math.PI * 2);
+  context.fill();
+  if (image) {
+    context.save();
+    context.beginPath();
+    context.arc(tokenX + 49, tokenY + 49, 45, 0, Math.PI * 2);
+    context.clip();
+    context.drawImage(image, tokenX + 4, tokenY + 4, 90, 90);
+    context.restore();
+  } else {
+    context.fillStyle = colors.ink;
+    context.font = "700 30px Arial, sans-serif";
+    context.textAlign = "center";
+    context.fillText(String(report.token.symbol || report.token.name || "?").slice(0, 4).toUpperCase(), tokenX + 49, tokenY + 59);
+    context.textAlign = "left";
+  }
+  context.fillStyle = colors.ink;
+  context.font = "700 42px Georgia, serif";
+  const name = report.token.name || "Unknown token";
+  drawCanvasLines(context, name, 158, 238, 830, 48, 2);
+  context.fillStyle = colors.soft;
+  context.font = "600 22px Arial, sans-serif";
+  context.fillText(report.token.symbol ? report.token.symbol.toUpperCase() : "Solana token", 158, 332);
+
+  const tone = reportStatusTone(report);
+  const verdictY = 390;
+  context.fillStyle = tone === "concern" ? "#f8e4dd" : tone === "clear" ? "#e4f1eb" : colors.blue;
+  canvasRoundedRect(context, 72, verdictY, 936, 178, 18);
+  context.fillStyle = tone === "concern" ? colors.rust : tone === "clear" ? colors.green : colors.ink;
+  context.font = "800 20px Arial, sans-serif";
+  context.fillText("BOTTOM LINE", 104, verdictY + 43);
+  context.font = "700 34px Georgia, serif";
+  drawCanvasLines(context, report.lead?.title || "Review the findings before buying.", 104, verdictY + 87, 850, 41, 2);
+
+  const findings = flattenFindings(report);
+  const keyFindings = findings.filter((finding) => finding.status === "concern" || finding.concernLevel === "heightened").concat(findings.filter((finding) => finding.status !== "concern" && finding.concernLevel !== "heightened")).slice(0, 3);
+  const figureTop = 624;
+  const figureWidth = 296;
+  keyFindings.forEach((finding, index) => {
+    const x = 72 + index * 312;
+    context.fillStyle = colors.line;
+    context.fillRect(x, figureTop, figureWidth, 1);
+    context.fillStyle = colors.soft;
+    context.font = "700 16px Arial, sans-serif";
+    drawCanvasLines(context, finding.technicalLabel || finding.technical?.check || finding.id, x, figureTop + 34, figureWidth, 22, 2);
+    context.fillStyle = colors.ink;
+    context.font = "800 25px Arial, sans-serif";
+    drawCanvasLines(context, findingResult(finding), x, figureTop + 84, figureWidth, 29, 2);
+  });
+
+  const moneyY = 820;
+  context.fillStyle = colors.ink;
+  context.font = "800 19px Arial, sans-serif";
+  context.fillText("WHAT THIS MEANS FOR YOUR MONEY", 72, moneyY);
+  context.fillStyle = colors.soft;
+  context.font = "400 25px Arial, sans-serif";
+  drawCanvasLines(context, report.lead?.moneyConsequence || report.lead?.interpretation || "Review the findings before risking money on this token.", 72, moneyY + 47, 900, 35, 4);
+
+  context.fillStyle = colors.line;
+  context.fillRect(72, 1010, 936, 1);
+  context.fillStyle = colors.soft;
+  context.font = "400 17px Arial, sans-serif";
+  const checkedAt = report.checkedAt ? formatDate(report.checkedAt) : "Time unavailable";
+  drawCanvasLines(context, `${checkedAt} · ${report.isFictional ? "Simulated example data" : "CoinGecko"}`, 72, 1050, 900, 24, 1);
+  drawCanvasLines(context, report.token.address ? `Address: ${report.token.address}` : "No live address · simulated example", 72, 1087, 900, 24, 2);
+  context.fillStyle = colors.soft;
+  context.font = "400 16px Arial, sans-serif";
+  drawCanvasLines(context, "Snapshot of available data; it cannot guarantee safety, future value or successful sales.", 72, 1160, 900, 23, 2);
+  context.fillStyle = colors.green;
+  context.font = "700 17px Arial, sans-serif";
+  context.fillText("beforeyoubuy-six.vercel.app", 72, 1240);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  if (!blob) throw new Error("Image generation failed.");
+  if (shareImageObjectUrl) URL.revokeObjectURL(shareImageObjectUrl);
+  shareImageBlob = blob;
+  shareImageObjectUrl = URL.createObjectURL(blob);
+  shareImagePreview.src = shareImageObjectUrl;
+  shareImagePreview.hidden = false;
+  downloadShareImageLink.href = shareImageObjectUrl;
+  downloadShareImageLink.download = `${(report.token.symbol || report.token.name || "token").replace(/[^a-z0-9_-]+/gi, "-").toLowerCase()}-beforeyoubuy-summary.png`;
+  downloadShareImageLink.hidden = false;
+  shareImageStatus.textContent = "Image ready. Download it or share it from this browser.";
+  const canCopy = Boolean(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
+  copyShareImageButton.hidden = !canCopy;
+  shareImageButton.disabled = !(navigator.share && navigator.canShare);
+  if (!canCopy && !navigator.share) shareImageStatus.textContent = "Image ready to download. This browser does not support direct image sharing.";
 }
 
 async function copyActiveReportLink() {
   if (!activeReport) return;
   try {
     await copyText(getShareUrl(activeReport.token.address));
-    showToast("Share link copied. It will load the latest CoinGecko data.");
+    showToast("Share link copied. It will load a fresh check.");
   } catch {
-    showToast("Copy was not available on this device. You can share the address from the report.");
+    showToast("Copy was not available on this device.");
   }
 }
 
-async function shareActiveReport() {
-  if (!activeReport) return;
-  const shareUrl = getShareUrl(activeReport.token.address);
-  if (navigator.share) {
-    try {
-      await navigator.share({
-        title: `BeforeYouBuy: ${activeReport.token.name}`,
-        text: "Here is the token report. It loads the latest available CoinGecko data when opened.",
-        url: shareUrl,
-      });
-      return;
-    } catch (shareError) {
-      if (shareError && shareError.name === "AbortError") return;
-    }
+async function openShareDialog() {
+  if (!shareDialog || !activeReport) return;
+  shareDialogReturnFocus = document.activeElement;
+  renderSharePlatformLinks();
+  shareDialog.hidden = false;
+  document.body.classList.add("modal-open");
+  shareImagePreview.hidden = true;
+  downloadShareImageLink.hidden = true;
+  copyShareImageButton.hidden = true;
+  shareImageButton.disabled = true;
+  shareImageStatus.textContent = "Preparing image…";
+  closeShareDialogButton.focus();
+  try {
+    await generateShareImage(activeReport);
+  } catch {
+    shareImageStatus.textContent = "The image could not be prepared here. You can still share the link or download the PDF.";
   }
-  await copyActiveReportLink();
+}
+
+function closeShareDialog() {
+  if (!shareDialog || shareDialog.hidden) return;
+  shareDialog.hidden = true;
+  document.body.classList.remove("modal-open");
+  if (shareDialogReturnFocus && typeof shareDialogReturnFocus.focus === "function") shareDialogReturnFocus.focus();
+}
+
+async function useMoreShareOptions() {
+  if (!activeReport) return;
+  if (!navigator.share) {
+    showToast("More sharing options are not available here. Use one of the links below.");
+    return;
+  }
+  try {
+    await navigator.share({ title: `BeforeYouBuy: ${shareLabel(activeReport)}`, text: shareMessage(activeReport), url: getShareUrl(activeReport.token.address) });
+  } catch (shareError) {
+    if (!shareError || shareError.name !== "AbortError") showToast("The share sheet could not be opened.");
+  }
+}
+
+async function shareImage() {
+  if (!shareImageBlob || !activeReport) return;
+  const file = new File([shareImageBlob], `${(activeReport.token.symbol || "token").toLowerCase()}-beforeyoubuy-summary.png`, { type: "image/png" });
+  if (!navigator.share || !navigator.canShare || !navigator.canShare({ files: [file] })) {
+    shareImageStatus.textContent = "This browser cannot attach images directly. Download the image and attach it manually.";
+    return;
+  }
+  try {
+    await navigator.share({ title: `BeforeYouBuy: ${shareLabel(activeReport)}`, text: "A visual summary of the token findings.", files: [file] });
+  } catch (shareError) {
+    if (!shareError || shareError.name !== "AbortError") shareImageStatus.textContent = "The image could not be shared from this browser.";
+  }
+}
+
+async function copyShareImage() {
+  if (!shareImageBlob || !navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) return;
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ "image/png": shareImageBlob })]);
+    shareImageStatus.textContent = "Image copied. Paste it into your message or post.";
+  } catch {
+    shareImageStatus.textContent = "This browser could not copy the image. Download it instead.";
+  }
 }
 
 async function downloadActivePdf() {
@@ -427,11 +744,16 @@ async function downloadActivePdf() {
   }
 }
 
-async function loadReport(address, { updateUrl = true, shouldScroll = true } = {}) {
-  if (isChecking) return;
-  const cleaned = address.trim();
+async function loadReport(address, { updateUrl = true, shouldScroll = true, fromDemo = false, demoIndex = null } = {}) {
+  const requestId = ++reportRequestId;
+  const cleaned = String(address || "").trim();
+  activeDemoMode = Boolean(fromDemo && Number.isInteger(demoIndex) && DEMO_TOKENS[demoIndex]);
+  activeDemoIndex = activeDemoMode ? demoIndex : null;
   clearReportState({ clearUrl: updateUrl });
+  renderDemoNavigation({ loading: activeDemoMode });
   if (!cleaned) {
+    isChecking = false;
+    setLoading(false);
     setMascotState("idle");
     setError(ERROR_COPY.empty);
     showReportError(ERROR_COPY.empty, { code: "empty", shouldScroll: false });
@@ -439,6 +761,8 @@ async function loadReport(address, { updateUrl = true, shouldScroll = true } = {
     return;
   }
   if (!SOLANA_ADDRESS_PATTERN.test(cleaned)) {
+    isChecking = false;
+    setLoading(false);
     setMascotState("idle");
     setError(ERROR_COPY.invalid);
     showReportError(ERROR_COPY.invalid, { code: "invalid" });
@@ -453,7 +777,7 @@ async function loadReport(address, { updateUrl = true, shouldScroll = true } = {
   liveShell.hidden = false;
   liveStatus.textContent = "Checking the latest available CoinGecko data...";
   liveContent.innerHTML = `<div class="report-loading" role="status"><span class="loading-spinner" aria-hidden="true"></span><p>Looking for the evidence behind your report.</p></div>`;
-  if (updateUrl) window.history.pushState({}, "", getShareUrl(cleaned));
+  if (updateUrl) window.history.pushState({}, "", getReportUrl(cleaned, activeDemoMode));
 
   try {
     const response = await fetch(`${API_ENDPOINT}?address=${encodeURIComponent(cleaned)}`, { headers: { Accept: "application/json" } });
@@ -468,6 +792,7 @@ async function loadReport(address, { updateUrl = true, shouldScroll = true } = {
       requestError.code = "temporary";
       throw requestError;
     }
+    if (requestId !== reportRequestId) return;
     activeReport = payload.report;
     renderReport(activeReport);
     setMascotState("ready");
@@ -476,13 +801,24 @@ async function loadReport(address, { updateUrl = true, shouldScroll = true } = {
     reportActions.hidden = false;
     if (shouldScroll) scrollToReport();
   } catch (requestError) {
+    if (requestId !== reportRequestId) return;
     activeReport = null;
     setMascotState("idle");
     showReportError(requestError.message || ERROR_COPY.temporary, { code: requestError.code || "temporary", shouldScroll });
   } finally {
-    isChecking = false;
-    setLoading(false);
+    if (requestId === reportRequestId) {
+      isChecking = false;
+      setLoading(false);
+      renderDemoNavigation();
+    }
   }
+}
+
+function loadDemoToken(index) {
+  const token = DEMO_TOKENS[index];
+  if (!token) return;
+  input.value = token.address;
+  loadReport(token.address, { fromDemo: true, demoIndex: index });
 }
 
 async function loadSampleReport() {
@@ -519,21 +855,64 @@ if (isSamplePage) {
     loadReport(EXAMPLE_TOKEN_ADDRESS);
   });
 
-  nativeShareButton.addEventListener("click", shareActiveReport);
-  copyReportButton.addEventListener("click", copyActiveReportLink);
+  openShareDialogButton.addEventListener("click", openShareDialog);
   downloadPdfButton.addEventListener("click", downloadActivePdf);
+
+  demoNavigation?.addEventListener("click", (event) => {
+    const tab = event.target.closest("[data-demo-index]");
+    if (tab) {
+      loadDemoToken(Number(tab.dataset.demoIndex));
+      return;
+    }
+    const step = event.target.closest("[data-demo-direction]");
+    if (!step || activeDemoIndex === null) return;
+    const offset = step.dataset.demoDirection === "previous" ? -1 : 1;
+    loadDemoToken(activeDemoIndex + offset);
+  });
+
+  closeShareDialogButton?.addEventListener("click", closeShareDialog);
+  moreShareOptionsButton?.addEventListener("click", useMoreShareOptions);
+  shareImageButton?.addEventListener("click", shareImage);
+  copyShareImageButton?.addEventListener("click", copyShareImage);
+  shareDialog?.addEventListener("click", (event) => {
+    if (event.target === shareDialog) closeShareDialog();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && shareDialog && !shareDialog.hidden) closeShareDialog();
+    if (event.key === "Tab" && shareDialog && !shareDialog.hidden) {
+      const focusable = [...shareDialog.querySelectorAll("button:not([disabled]), a[href], [tabindex]:not([tabindex=\"-1\"])")].filter((element) => !element.hidden);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  });
 
   window.addEventListener("popstate", () => {
     const address = new URL(window.location.href).searchParams.get("address");
     if (address) {
       input.value = address;
-      loadReport(address, { updateUrl: false });
+      const demoIndex = new URL(window.location.href).searchParams.get("demo") === "1" ? demoIndexForAddress(address) : null;
+      loadReport(address, { updateUrl: false, fromDemo: demoIndex !== null, demoIndex });
+    } else {
+      activeDemoMode = false;
+      activeDemoIndex = null;
+      clearReportState();
+      renderDemoNavigation();
     }
   });
 
-  const initialAddress = new URL(window.location.href).searchParams.get("address");
+  const initialUrl = new URL(window.location.href);
+  const initialAddress = initialUrl.searchParams.get("address");
   if (initialAddress) {
     input.value = initialAddress;
-    loadReport(initialAddress, { updateUrl: false, shouldScroll: false });
+    const initialDemoIndex = initialUrl.searchParams.get("demo") === "1" ? demoIndexForAddress(initialAddress) : null;
+    loadReport(initialAddress, { updateUrl: false, shouldScroll: false, fromDemo: initialDemoIndex !== null, demoIndex: initialDemoIndex });
   }
 }

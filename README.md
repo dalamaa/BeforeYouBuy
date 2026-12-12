@@ -38,6 +38,7 @@ Never put the value in `index.html`, `app.js`, browser requests, committed files
 - A short in-memory cache and per-instance request limit reduce duplicate calls and casual abuse. They are intentionally lightweight; a high-volume deployment would need a managed edge limit later.
 - Shared URLs contain only the public Solana token address. Opening one requests the latest available report again.
 - PDF downloads send the already displayed report snapshot back to the server for clean PDF generation; they do not make credentials or raw API responses public.
+- The live demo uses one shared five-token configuration for its cards and the in-report previous/next navigation, so demo links cannot drift apart or point at duplicate addresses.
 
 ## Report checks
 
@@ -73,9 +74,10 @@ CoinGecko supplies the security indicators and numerical fields. BeforeYouBuy ap
 
 After a live check, the report offers:
 
-- Native device sharing when `navigator.share` is available.
-- A shareable URL containing the token address. It retrieves fresh CoinGecko data when opened.
-- A dated PDF snapshot containing the same bottom line, plain-English findings, technical evidence, CoinGecko attribution, and a clickable link to check the token again.
+- Link sharing through WhatsApp, X/Twitter, Telegram, email, copy link, and the browser's native share sheet when available. Each link contains only the public token address and retrieves fresh CoinGecko data when opened.
+- A branded PNG summary with the current verdict, key figures, money consequence, timestamp, address, source, and one concise limitation. Browsers that support file sharing or clipboard image writes can use those actions; otherwise the image can be downloaded.
+- A dated, single-column editorial PDF snapshot containing the same bottom line, plain-English findings, grouped warnings and context, technical evidence, CoinGecko attribution, page numbers, and a clickable link to check the token again.
+- A compact homepage section explaining the three ways to keep, share, or re-check a report after the decision.
 
 No account, wallet, or database is required.
 

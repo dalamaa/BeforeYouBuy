@@ -844,6 +844,8 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional
   const reserveField = tokenReserve !== null ? "data.attributes.total_reserve_in_usd" : "included[].attributes.reserve_in_usd";
   const tokenName = firstValue(infoAttributes.name, dataAttributes.name, "Unknown token");
   const tokenSymbol = firstValue(infoAttributes.symbol, dataAttributes.symbol, "");
+  const tokenImageCandidate = firstValue(infoAttributes.image, infoAttributes.image_url, infoAttributes.logo, dataAttributes.image, dataAttributes.image_url, dataAttributes.logo);
+  const tokenImage = typeof tokenImageCandidate === "string" && /^https?:\/\//i.test(tokenImageCandidate) ? tokenImageCandidate : null;
   const tokenPrice = numberValue(firstValue(dataAttributes.price_usd, infoAttributes.price_usd));
   const supplyDenominator = getSupplyDenominator(dataAttributes, infoAttributes);
   const holderMarked = deriveMarkedHolding(topTen, supplyDenominator, tokenPrice);
@@ -1294,6 +1296,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional
       address,
       name: tokenName,
       symbol: tokenSymbol,
+      ...(tokenImage ? { imageUrl: tokenImage } : {}),
     },
     educationalNote: educationalContextForAddress(address),
     checkedAt,
@@ -1892,6 +1895,226 @@ async function createPdf(report) {
   return document.save();
 }
 
+async function createEditorialPdf(report) {
+  const document = await PDFDocument.create();
+  const regular = await document.embedFont(StandardFonts.Helvetica);
+  const bold = await document.embedFont(StandardFonts.HelveticaBold);
+  const serifBold = await document.embedFont(StandardFonts.TimesRomanBold);
+  const width = 612;
+  const height = 792;
+  const margin = 40;
+  const bottom = 50;
+  const contentWidth = width - margin * 2;
+  const colors = {
+    ink: rgb(0.078, 0.141, 0.227),
+    soft: rgb(0.325, 0.384, 0.463),
+    green: rgb(0.114, 0.463, 0.376),
+    signal: rgb(0.949, 0.784, 0.294),
+    line: rgb(0.847, 0.871, 0.859),
+    cream: rgb(0.996, 0.973, 0.914),
+    rust: rgb(0.710, 0.353, 0.251),
+    blueSoft: rgb(0.91, 0.949, 0.961),
+    greenSoft: rgb(0.875, 0.949, 0.914),
+    rustSoft: rgb(0.98, 0.90, 0.86),
+  };
+  const pages = [];
+  let page;
+  let y;
+
+  const statusColor = (status) => status === "concern" ? colors.rust : status === "clear" ? colors.green : status === "context" ? colors.green : colors.soft;
+  const statusFill = (status) => status === "concern" ? colors.rustSoft : status === "clear" ? colors.greenSoft : status === "context" ? colors.blueSoft : colors.cream;
+  const wrapMeasured = (value, font, size, maxWidth) => {
+    const words = String(value || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+    const lines = [];
+    let current = "";
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (current && font.widthOfTextAtSize(candidate, size) > maxWidth) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = candidate;
+      }
+    }
+    if (current) lines.push(current);
+    return lines.length ? lines : [""];
+  };
+  const createPage = () => {
+    page = document.addPage([width, height]);
+    pages.push(page);
+    page.drawRectangle({ x: 0, y: 0, width, height, color: colors.cream });
+    page.drawLine({ start: { x: margin, y: 34 }, end: { x: width - margin, y: 34 }, thickness: 0.6, color: colors.line });
+    page.drawText("BeforeYouBuy · CoinGecko-powered Solana report", { font: regular, size: 7, color: colors.soft, x: margin, y: 21 });
+    page.drawText(String(pages.length), { font: regular, size: 7, color: colors.soft, x: width - margin - 6, y: 21 });
+    y = height - 42;
+  };
+  const ensureSpace = (needed) => {
+    if (!page || y - needed < bottom) createPage();
+  };
+  const drawLines = (lines, options = {}) => {
+    const font = options.font || regular;
+    const size = options.size || 9;
+    const lineHeight = options.lineHeight || size * 1.35;
+    for (const value of lines) {
+      page.drawText(trimPdfText(value, options.maxLength || 240), { font, size, color: options.color || colors.ink, x: options.x ?? margin, y });
+      y -= lineHeight;
+    }
+  };
+  const paragraph = (value, options = {}) => {
+    const font = options.font || regular;
+    const size = options.size || 9;
+    const lineHeight = options.lineHeight || size * 1.35;
+    const lines = wrapMeasured(trimPdfText(value, options.maxLength || 900), font, size, options.maxWidth || contentWidth);
+    ensureSpace(lines.length * lineHeight + (options.after || 0));
+    drawLines(lines, { ...options, font, size, lineHeight });
+    y -= options.after || 0;
+    return lines;
+  };
+  const sectionLabel = (label) => {
+    ensureSpace(28);
+    page.drawText(label, { font: bold, size: 7.4, color: colors.green, x: margin, y });
+    y -= 13;
+    page.drawLine({ start: { x: margin, y }, end: { x: width - margin, y }, thickness: 0.55, color: colors.line });
+    y -= 13;
+  };
+  const drawEditorialFinding = (finding) => {
+    const status = finding.status || "unknown";
+    const technical = finding.technical || {};
+    const question = finding.question || finding.title || "This check is unavailable.";
+    const summary = finding.summary || "No plain-English explanation was reported.";
+    const label = finding.technicalLabel || technical.check || "Technical check";
+    const result = finding.result || findingResult(finding);
+    const questionLines = wrapMeasured(question, bold, 10.1, contentWidth - 36);
+    const summaryLines = wrapMeasured(summary, regular, 8.7, contentWidth - 36);
+    const resultLines = wrapMeasured(result, bold, 8.1, contentWidth - 36);
+    const findingHeight = 17 + questionLines.length * 13.2 + 5 + summaryLines.length * 11.8 + 5 + resultLines.length * 10.8 + 12;
+    ensureSpace(findingHeight);
+    const top = y;
+    page.drawRectangle({ x: margin, y: top - findingHeight + 7, width: 3.5, height: findingHeight - 7, color: statusColor(status) });
+    page.drawCircle({ x: margin + 17, y: top - 7, size: 5, color: statusColor(status) });
+    page.drawText(label.toUpperCase(), { font: bold, size: 6.8, color: colors.soft, x: margin + 31, y: top - 10 });
+    page.drawText((finding.statusLabel || (status === "concern" ? "Concern" : status === "unknown" ? "Unknown" : "Context")), { font: bold, size: 7.4, color: statusColor(status), x: width - margin - 58, y: top - 10 });
+    y = top - 27;
+    drawLines(questionLines, { font: bold, size: 10.1, lineHeight: 13.2, x: margin + 14 });
+    y -= 5;
+    drawLines(summaryLines, { font: regular, size: 8.7, lineHeight: 11.8, color: colors.soft, x: margin + 14 });
+    y -= 5;
+    drawLines(resultLines, { font: bold, size: 8.1, lineHeight: 10.8, color: colors.ink, x: margin + 14 });
+    y = top - findingHeight;
+    page.drawLine({ start: { x: margin + 14, y }, end: { x: width - margin, y }, thickness: 0.45, color: colors.line });
+    y -= 12;
+  };
+  const drawFindingGroup = (title, intro, findings) => {
+    if (!findings.length) return;
+    sectionLabel(title);
+    paragraph(intro, { size: 8.2, color: colors.soft, lineHeight: 10.5, after: 9 });
+    findings.forEach(drawEditorialFinding);
+  };
+  const drawTechnicalFinding = (finding) => {
+    const technical = finding.technical || {};
+    const lines = [
+      `${finding.technicalLabel || technical.check || finding.title}: ${technical.displayValue || "Not reported"}`,
+      `Technical check: ${technical.check || "Not reported"} · API field: ${technical.field || "Not reported"}`,
+      `Source: ${technical.source || (report.isFictional ? "Simulated example data" : "CoinGecko")} · Freshness: ${technical.freshness || "Not reported"}`,
+      `Classification basis: ${technical.classificationBasis || "CoinGecko-reported evidence"}`,
+      technical.supporting && technical.supporting.length ? `Supporting data: ${technical.supporting.map((item) => `${item.label}: ${item.value}`).join("; ")}` : "",
+      `Interpretation: ${technical.interpretation || "Not reported"}`,
+      `Limitation: ${technical.limitations || "Not reported"}`,
+    ].filter(Boolean);
+    const measured = lines.map((value, index) => wrapMeasured(value, index === 0 ? bold : regular, index === 0 ? 8.5 : 7.3, contentWidth));
+    const blockHeight = measured.reduce((total, group, index) => total + group.length * (index === 0 ? 11.5 : 9.5), 0) + 13;
+    ensureSpace(blockHeight);
+    measured.forEach((group, index) => {
+      drawLines(group, { font: index === 0 ? bold : regular, size: index === 0 ? 8.5 : 7.3, lineHeight: index === 0 ? 11.5 : 9.5, color: index === 0 ? colors.ink : colors.soft });
+    });
+    y -= 13;
+  };
+
+  const findings = flattenReportFindings(report);
+  const concerns = findings.filter((finding) => finding.status === "concern");
+  const reassuring = findings.filter((finding) => finding.status === "clear" || finding.status === "context");
+  const unanswered = findings.filter((finding) => finding.status === "unknown");
+  createPage();
+  page.drawRectangle({ x: margin, y: y - 1, width: 13, height: 13, color: colors.signal });
+  page.drawText("BeforeYouBuy", { font: bold, size: 15, color: colors.ink, x: margin + 20, y: y + 1 });
+  y -= 28;
+  page.drawText("TOKEN INSPECTION REPORT", { font: bold, size: 7.4, color: colors.green, x: margin, y });
+  y -= 18;
+  page.drawText(trimPdfText(report.token.name || "Unknown token", 80), { font: serifBold, size: 25, color: colors.ink, x: margin, y });
+  y -= 25;
+  page.drawText(report.token.symbol ? report.token.symbol.toUpperCase() : "SOLANA TOKEN", { font: bold, size: 8.5, color: colors.soft, x: margin, y });
+  y -= 13;
+  paragraph(`Address: ${report.isFictional ? "Simulated values · no live address" : report.token.address}`, { size: 7.4, color: colors.soft, lineHeight: 9.2 });
+  paragraph(`Checked: ${new Date(report.checkedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`, { size: 7.4, color: colors.soft, lineHeight: 9.2, after: 12 });
+
+  const headlineTitle = report.lead?.title || "Review the findings before buying.";
+  const headlineWhy = Array.isArray(report.lead?.why) && report.lead.why.length ? report.lead.why.slice(0, 2).join(" ") : report.lead?.summary || "The available data returned the findings shown below.";
+  const headlineMoney = report.lead?.moneyConsequence || report.lead?.interpretation || "Review the findings before risking money on this token.";
+  const titleLines = wrapMeasured(headlineTitle, serifBold, 14, contentWidth - 30);
+  const whyLines = wrapMeasured(headlineWhy, regular, 8.4, contentWidth - 30);
+  const moneyLines = wrapMeasured(headlineMoney, regular, 8.4, contentWidth - 30);
+  const headlineHeight = 32 + titleLines.length * 16 + 22 + whyLines.length * 11.5 + 22 + moneyLines.length * 11.5 + 13;
+  ensureSpace(headlineHeight + 15);
+  const headlineTop = y;
+  const headlineBottom = y - headlineHeight;
+  page.drawRectangle({ x: margin, y: headlineBottom, width: contentWidth, height: headlineHeight, color: colors.cream, borderColor: colors.line, borderWidth: 0.8 });
+  page.drawRectangle({ x: margin, y: headlineBottom, width: 4, height: headlineHeight, color: colors.signal });
+  page.drawText("BOTTOM LINE", { font: bold, size: 7.2, color: colors.green, x: margin + 16, y: headlineTop - 17 });
+  let headlineY = headlineTop - 34;
+  titleLines.forEach((value) => { page.drawText(value, { font: serifBold, size: 14, color: colors.ink, x: margin + 16, y: headlineY }); headlineY -= 16; });
+  headlineY -= 6;
+  page.drawText("WHY?", { font: bold, size: 7.1, color: colors.green, x: margin + 16, y: headlineY });
+  headlineY -= 10;
+  whyLines.forEach((value) => { page.drawText(value, { font: regular, size: 8.4, color: colors.soft, x: margin + 16, y: headlineY }); headlineY -= 11.5; });
+  headlineY -= 8;
+  page.drawText("WHAT THIS MEANS FOR YOUR MONEY", { font: bold, size: 7.1, color: colors.green, x: margin + 16, y: headlineY });
+  headlineY -= 10;
+  moneyLines.forEach((value) => { page.drawText(value, { font: regular, size: 8.4, color: colors.ink, x: margin + 16, y: headlineY }); headlineY -= 11.5; });
+  y = headlineBottom - 15;
+
+  const keyFigures = ["pool-reserves", "holder-concentration", "recent-selling"].map((id) => findings.find((finding) => finding.id === id)).filter(Boolean).slice(0, 3);
+  if (keyFigures.length) {
+    ensureSpace(78);
+    const figureWidth = (contentWidth - (keyFigures.length - 1) * 12) / keyFigures.length;
+    keyFigures.forEach((finding, index) => {
+      const x = margin + index * (figureWidth + 12);
+      page.drawLine({ start: { x, y }, end: { x: x + figureWidth, y }, thickness: 0.8, color: colors.line });
+      page.drawText(trimPdfText(finding.technicalLabel || finding.technical?.check || finding.id, 32), { font: bold, size: 6.8, color: colors.soft, x, y: y - 14 });
+      const valueLines = wrapMeasured(finding.result || findingResult(finding), bold, 8.8, figureWidth);
+      valueLines.slice(0, 2).forEach((value, lineIndex) => page.drawText(value, { font: bold, size: 8.8, color: colors.ink, x, y: y - 29 - lineIndex * 10 }));
+    });
+    y -= 69;
+  }
+
+  drawFindingGroup("WARNINGS", "Findings that can directly affect your ability to sell or the value of what you buy.", concerns);
+  if (!concerns.length) drawFindingGroup("REASSURING FINDINGS AND CONTEXT", "Signals that provide useful context for this token.", reassuring);
+
+  if (reassuring.length && concerns.length) {
+    ensureSpace(40);
+    if (y - 40 < bottom) createPage();
+    drawFindingGroup("REASSURING FINDINGS AND CONTEXT", "These findings provide useful context, but they do not cancel a warning above.", reassuring);
+  }
+  drawFindingGroup("UNANSWERED QUESTIONS", "Missing information stays unanswered instead of being treated as safe.", unanswered);
+
+  createPage();
+  sectionLabel("TECHNICAL EVIDENCE");
+  paragraph(report.isFictional
+    ? "These simulated values show the evidence behind the plain-English report. Missing values remain unknown."
+    : "These values are the CoinGecko evidence behind the plain-English report. Missing values remain unknown.", { size: 8, color: colors.soft, lineHeight: 10.5, after: 10 });
+  findings.forEach(drawTechnicalFinding);
+  ensureSpace(90);
+  sectionLabel("REPORT NOTE");
+  paragraph(report.disclaimer || "This report summarizes available token data at the time checked. It identifies warning signs but cannot guarantee safety, future value or successful sales.", { font: bold, size: 8.2, lineHeight: 11, after: 9 });
+  const linkText = "Check this token again";
+  page.drawText(linkText, { font: bold, size: 8.2, color: colors.green, x: margin, y });
+  addPdfLink(page, document, linkText, margin, y - 2, bold.widthOfTextAtSize(linkText, 8.2), 12, report.checkAgainUrl || "");
+  y -= 16;
+  const attribution = report.isFictional ? "Data source: Simulated example data" : "Data source: CoinGecko";
+  page.drawText(attribution, { font: regular, size: 8, color: colors.soft, x: margin, y });
+  addPdfLink(page, document, attribution, margin, y - 2, regular.widthOfTextAtSize(attribution, 8), 12, report.isFictional ? "" : COINGECKO_ATTRIBUTION);
+  return document.save();
+}
+
 async function handler(req, res) {
   if (req.method !== "GET" && req.method !== "POST") {
     res.setHeader("Allow", "GET, POST");
@@ -1908,7 +2131,7 @@ async function handler(req, res) {
       return reportError(res, 400, "temporary");
     }
     try {
-      const pdf = await createPdf(report);
+      const pdf = await createEditorialPdf(report);
       res.statusCode = 200;
       res.setHeader("Content-Type", "application/pdf");
       res.setHeader("Content-Disposition", `attachment; filename="${String(report.token.symbol || report.token.name || "token").replace(/[^a-z0-9_-]+/gi, "-").toLowerCase()}-beforeyoubuy-report.pdf"`);
@@ -1959,7 +2182,7 @@ module.exports = handler;
 module.exports._test = {
   makeReport,
   makeBlueberrySampleReport,
-  createPdf,
+  createPdf: createEditorialPdf,
   isValidSolanaAddress,
   getPoolTradingSummary,
   formatReadableUsd,

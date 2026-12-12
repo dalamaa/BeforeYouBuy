@@ -5,7 +5,8 @@
   "description": "Beginner-first Solana token risk reports powered by CoinGecko.",
   "scripts": {
     "test:mvp": "node scripts/test_mvp.js",
-    "check:syntax": "node --check app.js && node --check api/check-token.js"
+    "test:ui": "node scripts/test_ui_contract.js",
+    "check:syntax": "node --check app.js && node --check api/check-token.js && node --check demo-config.js && node --check demo/demo.js"
   },
   "dependencies": {
     "pdf-lib": "^1.17.1"
