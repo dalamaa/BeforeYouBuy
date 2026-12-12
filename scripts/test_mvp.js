@@ -6,6 +6,9 @@ const { PDFArray, PDFDocument, PDFName } = require("pdf-lib");
 
 const ADDRESS = "So11111111111111111111111111111111111111112";
 const OTHER_ADDRESS = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+const COCA_ADDRESS = "zSeMJ35cs64gxDJ8L1BUUYxqMyVUWQcsDtnFmPWpump";
+const DJT_ADDRESS = "4KQQryJ97msTZFAhJSeYACLH8RmgAjQuLpN2NZTRpump";
+const EDUCATIONAL_NOTE = "Recognize the name or image? That alone does not establish who created or endorses this token. Verify whether an official token exists and confirm its exact address through trusted official sources before spending money.";
 
 function responseRecorder() {
   const headers = {};
@@ -190,6 +193,25 @@ async function main() {
     assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").status, "clear");
     assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").technical.displayValue, "0");
     assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").resultDetail, "0 tokens · $0.00 marked");
+    assert.equal(direct.educationalNote, null);
+
+    const cocaReport = handler._test.makeReport({
+      address: COCA_ADDRESS,
+      info: { status: "ok", payload: makeInfo(COCA_ADDRESS) },
+      data: { status: "ok", payload: makeData(COCA_ADDRESS) },
+      checkedAt: "2026-12-12T00:00:00Z",
+      checkAgainUrl: "https://example.com/?address=test",
+    });
+    assert.equal(cocaReport.educationalNote, EDUCATIONAL_NOTE);
+
+    const djtReport = handler._test.makeReport({
+      address: DJT_ADDRESS,
+      info: { status: "ok", payload: makeInfo(DJT_ADDRESS) },
+      data: { status: "ok", payload: makeData(DJT_ADDRESS) },
+      checkedAt: "2026-12-12T00:00:00Z",
+      checkAgainUrl: "https://example.com/?address=test",
+    });
+    assert.equal(djtReport.educationalNote, EDUCATIONAL_NOTE);
 
     const noPrice = handler._test.makeReport({
       address: ADDRESS,
@@ -223,6 +245,11 @@ async function main() {
       return Boolean(annotations && annotations.size() > 0);
     });
     assert.equal(hasClickableLink, true, "PDF should contain a clickable link annotation");
+
+    const cocaPdf = await handler._test.createPdf(cocaReport);
+    assert.equal(Buffer.from(cocaPdf).subarray(0, 4).toString("ascii"), "%PDF");
+    const unrelatedPdf = await handler._test.createPdf({ ...cocaReport, token: { ...cocaReport.token, address: ADDRESS } });
+    assert.equal(Buffer.from(unrelatedPdf).subarray(0, 4).toString("ascii"), "%PDF");
     if (process.env.PDF_OUTPUT) {
       require("node:fs").writeFileSync(process.env.PDF_OUTPUT, Buffer.from(pdf));
     }

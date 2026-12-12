@@ -22,6 +22,7 @@
         <nav class="main-nav" aria-label="Primary">
           <a href="/#how-it-works">How it works</a>
           <a href="/sample-report.html">What you’ll see</a>
+          <a href="/demo/" aria-current="page">Live demo</a>
         </nav>
 
         <a class="header-action" href="/#check-form">Check a token</a>
@@ -30,27 +31,33 @@
       <main id="demo-main">
         <section class="demo-hero" aria-labelledby="demo-title">
           <div class="demo-hero-copy">
-            <a class="demo-back-link" href="/">← Back to BeforeYouBuy</a>
-            <p class="eyebrow">Live token examples</p>
-            <h1 id="demo-title">Not all tokens are created equal.</h1>
-            <p class="demo-intro">Explore real tokens and discover what BeforeYouBuy can uncover before you risk your money.</p>
-          </div>
-          <div class="demo-hero-note">
-            <span class="demo-note-mark" aria-hidden="true">✓</span>
-            <p><strong>Every button runs a fresh check.</strong> These are real Solana addresses, not saved findings or simulated reports.</p>
+            <h1 id="demo-title">Try BeforeYouBuy</h1>
+            <p class="demo-intro">Choose a token below to see what you could discover before buying. Every check uses live CoinGecko data.</p>
           </div>
         </section>
 
         <section class="demo-examples" aria-labelledby="demo-examples-title">
-          <div class="demo-section-heading">
-            <div>
-              <p class="eyebrow">Choose a comparison</p>
-              <h2 id="demo-examples-title">See how the evidence changes.</h2>
-            </div>
-            <p>Descriptions explain the reason each token was selected. The live report is the source of truth, and token data can change.</p>
-          </div>
+          <h2 id="demo-examples-title" class="sr-only">Live token examples</h2>
+          <aside class="demo-warning" role="note">
+            <strong>A familiar name is not a safety check.</strong>
+            <p>Anyone can create a token using a recognizable name or image. BeforeYouBuy checks the token's data, but it cannot verify whether a company or public figure endorses it.</p>
+          </aside>
 
           <div class="demo-grid">
+            <article class="demo-token-card">
+              <div class="demo-token-topline">
+                <div class="demo-token-logo" data-fallback="COCA">
+                  <span aria-hidden="true">COCA</span>
+                  <img src="https://assets.geckoterminal.com/584agytel4k0xqam730kjlyt42pm" alt="Coca-Cola token logo" loading="lazy" referrerpolicy="no-referrer" />
+                </div>
+                <span class="demo-token-kind">Familiar name</span>
+              </div>
+              <h3>Coca-Cola <span>COCA-COLA</span></h3>
+              <p class="demo-token-address" title="zSeMJ35cs64gxDJ8L1BUUYxqMyVUWQcsDtnFmPWpump">zSeMJ…PWpump</p>
+              <p class="demo-token-description">A name you recognize. But what do you actually know about this token?</p>
+              <a class="demo-check-button" href="/?address=zSeMJ35cs64gxDJ8L1BUUYxqMyVUWQcsDtnFmPWpump#report-preview">Check this token <span aria-hidden="true">→</span></a>
+            </article>
+
             <article class="demo-token-card">
               <div class="demo-token-topline">
                 <div class="demo-token-logo" data-fallback="SOL">
@@ -61,24 +68,8 @@
               </div>
               <h3>Wrapped SOL <span>SOL</span></h3>
               <p class="demo-token-address" title="So11111111111111111111111111111111111111112">So1111…111112</p>
-              <p class="demo-token-description">An established Solana token for a broad-market comparison.</p>
-              <p class="demo-token-focus"><span>Focus</span> Market context</p>
+              <p class="demo-token-description">See what the report reveals about an established cryptocurrency.</p>
               <a class="demo-check-button" href="/?address=So11111111111111111111111111111111111111112#report-preview">Check this token <span aria-hidden="true">→</span></a>
-            </article>
-
-            <article class="demo-token-card">
-              <div class="demo-token-topline">
-                <div class="demo-token-logo" data-fallback="BONK">
-                  <span aria-hidden="true">BONK</span>
-                  <img src="https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg?1696527587" alt="Bonk logo" loading="lazy" referrerpolicy="no-referrer" />
-                </div>
-                <span class="demo-token-kind">Popular meme</span>
-              </div>
-              <h3>Bonk <span>BONK</span></h3>
-              <p class="demo-token-address" title="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">DezXAZ…PB263</p>
-              <p class="demo-token-description">A popular meme token for comparing wallet concentration with trading activity.</p>
-              <p class="demo-token-focus"><span>Focus</span> Holder concentration</p>
-              <a class="demo-check-button" href="/?address=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263#report-preview">Check this token <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="demo-token-card">
@@ -91,24 +82,22 @@
               </div>
               <h3>USD Coin <span>USDC</span></h3>
               <p class="demo-token-address" title="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v">EPjFW…TDt1v</p>
-              <p class="demo-token-description">A widely used token for comparing token-control evidence with market context.</p>
-              <p class="demo-token-focus"><span>Focus</span> Token controls</p>
+              <p class="demo-token-description">Find out whether someone can create more tokens or freeze them.</p>
               <a class="demo-check-button" href="/?address=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v#report-preview">Check this token <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="demo-token-card">
               <div class="demo-token-topline">
-                <div class="demo-token-logo" data-fallback="COCA">
-                  <span aria-hidden="true">COCA</span>
-                  <img src="https://assets.geckoterminal.com/584agytel4k0xqam730kjlyt42pm" alt="Coca-Cola token logo" loading="lazy" referrerpolicy="no-referrer" />
+                <div class="demo-token-logo" data-fallback="BONK">
+                  <span aria-hidden="true">BONK</span>
+                  <img src="https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg?1696527587" alt="Bonk logo" loading="lazy" referrerpolicy="no-referrer" />
                 </div>
-                <span class="demo-token-kind">Recently indexed</span>
+                <span class="demo-token-kind">Popular meme token</span>
               </div>
-              <h3>Coca-Cola <span>COCA-COLA</span></h3>
-              <p class="demo-token-address" title="zSeMJ35cs64gxDJ8L1BUUYxqMyVUWQcsDtnFmPWpump">zSeMJ…PWpump</p>
-              <p class="demo-token-description">A recently indexed token for seeing how reserve coverage changes the context.</p>
-              <p class="demo-token-focus"><span>Focus</span> Reserve coverage</p>
-              <a class="demo-check-button" href="/?address=zSeMJ35cs64gxDJ8L1BUUYxqMyVUWQcsDtnFmPWpump#report-preview">Check this token <span aria-hidden="true">→</span></a>
+              <h3>BONK <span>BONK</span></h3>
+              <p class="demo-token-address" title="DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263">DezXAZ…PB263</p>
+              <p class="demo-token-description">Discover how much of the supply the largest holders control.</p>
+              <a class="demo-check-button" href="/?address=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263#report-preview">Check this token <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="demo-token-card">
@@ -117,15 +106,16 @@
                   <span aria-hidden="true">DJT</span>
                   <img src="https://assets.geckoterminal.com/0f6sr6thz8u5747ou8q7pe1zybzz" alt="Don't Jeet This token logo" loading="lazy" referrerpolicy="no-referrer" />
                 </div>
-                <span class="demo-token-kind">Recently indexed</span>
+                <span class="demo-token-kind">Familiar imagery</span>
               </div>
-              <h3>Don’t Jeet This <span>DJT</span></h3>
+              <h3>Don't Jeet This <span>DJT</span></h3>
               <p class="demo-token-address" title="4KQQryJ97msTZFAhJSeYACLH8RmgAjQuLpN2NZTRpump">4KQQry…TRpump</p>
-              <p class="demo-token-description">A recently indexed token for examining developer-linked holdings.</p>
-              <p class="demo-token-focus"><span>Focus</span> Developer-linked holdings</p>
+              <p class="demo-token-description">Recognize the face? Find out what the token's data actually tells you.</p>
               <a class="demo-check-button" href="/?address=4KQQryJ97msTZFAhJSeYACLH8RmgAjQuLpN2NZTRpump#report-preview">Check this token <span aria-hidden="true">→</span></a>
             </article>
           </div>
+
+          <p class="demo-affiliation-note">Token names and images are displayed as listed by the data provider. Affiliation with referenced brands or individuals has not been verified.</p>
         </section>
 
         <section class="demo-footer-note" aria-label="Demo limitation">

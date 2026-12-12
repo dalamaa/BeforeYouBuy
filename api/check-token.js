@@ -11,6 +11,10 @@ const COINGECKO_BASE_URL = "https://pro-api.coingecko.com/api/v3";
 const COINGECKO_INFO_DOCS = "https://docs.coingecko.com/reference/token-info-contract-address";
 const COINGECKO_DATA_DOCS = "https://docs.coingecko.com/reference/token-data-contract-address";
 const COINGECKO_ATTRIBUTION = "https://www.coingecko.com/";
+const EDUCATIONAL_CONTEXT_NOTES = Object.freeze({
+  "zSeMJ35cs64gxDJ8L1BUUYxqMyVUWQcsDtnFmPWpump": "Recognize the name or image? That alone does not establish who created or endorses this token. Verify whether an official token exists and confirm its exact address through trusted official sources before spending money.",
+  "4KQQryJ97msTZFAhJSeYACLH8RmgAjQuLpN2NZTRpump": "Recognize the name or image? That alone does not establish who created or endorses this token. Verify whether an official token exists and confirm its exact address through trusted official sources before spending money.",
+});
 const REQUEST_TIMEOUT_MS = 10_000;
 const CACHE_TTL_MS = 30_000;
 const RATE_WINDOW_MS = 60_000;
@@ -34,6 +38,10 @@ function firstValue(...values) {
 
 function cleanAddress(value) {
   return typeof value === "string" ? value.trim() : "";
+}
+
+function educationalContextForAddress(address) {
+  return EDUCATIONAL_CONTEXT_NOTES[address] || null;
 }
 
 function isValidSolanaAddress(address) {
@@ -982,6 +990,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
       name: tokenName,
       symbol: tokenSymbol,
     },
+    educationalNote: educationalContextForAddress(address),
     checkedAt,
     checkAgainUrl,
     source: {
@@ -1399,6 +1408,10 @@ async function createPdf(report) {
   y -= 12;
 
   const findings = flattenReportFindings(report);
+  // Derive this from the address again when producing a PDF. Shared report
+  // payloads are client-provided, so the exact-address check must remain the
+  // source of truth for this educational context.
+  const educationalNote = educationalContextForAddress(report.token && report.token.address);
   const [headline, headlineSummary, headlineInterpretation] = reportHeadlineForFindings(report, findings);
   const headlineLines = wrapMeasured(headline, serifBold, 14, contentWidth - 54);
   const headlineSummaryLines = wrapMeasured(headlineSummary, regular, 8.5, contentWidth - 54);
@@ -1428,6 +1441,21 @@ async function createPdf(report) {
   page.drawCircle({ x: width - margin - 25, y: headlineTop - 31, size: 13, color: colors.blueSoft, borderColor: colors.ink, borderWidth: 1 });
   line(width - margin - 15, headlineTop - 41, width - margin - 7, headlineTop - 49, colors.signal, 2.4);
   y = headlineBottom - 16;
+  if (educationalNote) {
+    const noteLines = wrapMeasured(educationalNote, regular, 7.7, contentWidth - 50);
+    const noteHeight = 25 + noteLines.length * 9;
+    ensureSpace(noteHeight + 12);
+    const noteTop = y;
+    const noteBottom = y - noteHeight;
+    page.drawRectangle({ x: margin, y: noteBottom, width: contentWidth, height: noteHeight, color: colors.amberSoft, borderColor: colors.line, borderWidth: 0.8 });
+    page.drawText("CONTEXT FOR THIS TOKEN", { font: bold, size: 7.1, color: colors.green, x: margin + 15, y: noteTop - 13 });
+    let noteY = noteTop - 25;
+    for (const noteLine of noteLines) {
+      page.drawText(noteLine, { font: regular, size: 7.7, color: colors.ink, x: margin + 15, y: noteY });
+      noteY -= 9;
+    }
+    y = noteBottom - 12;
+  }
   sectionLabel("SEVEN CHECKS");
   const cardGap = 12;
   const cardWidth = (contentWidth - cardGap) / 2;

@@ -307,6 +307,8 @@ function renderReport(report) {
 
     ${renderReportHeadline(report, findings)}
 
+    ${report.educationalNote ? `<aside class="report-education-note" role="note"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" /><path d="M12 10.2v5.1M12 7.7v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg><p><strong>Recognize the name or image?</strong> ${escapeHtml(report.educationalNote.replace("Recognize the name or image? ", ""))}</p></aside>` : ""}
+
     <div class="report-findings"><div class="finding-card-grid">${findings.map(renderFinding).join("")}</div></div>
 
     <div class="before-buy-section">

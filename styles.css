@@ -158,6 +158,11 @@ main,
   color: var(--ink);
 }
 
+.main-nav a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .header-action {
   border-bottom: 1px solid var(--ink);
   color: var(--ink);
@@ -654,106 +659,53 @@ h1 {
 }
 
 .demo-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.48fr);
-  align-items: end;
-  gap: clamp(42px, 8vw, 110px);
-  padding: 64px 0 70px;
+  padding: 38px 0 24px;
 }
 
 .demo-hero-copy {
   max-width: 720px;
 }
 
-.demo-back-link {
-  display: inline-flex;
-  margin-bottom: 31px;
-  color: var(--ink-soft);
-  font-size: 0.84rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.demo-back-link:hover {
-  color: var(--ink);
-}
-
 .demo-hero h1 {
-  max-width: 13ch;
-  margin: 20px 0 22px;
-  font-size: clamp(3.6rem, 7vw, 6.25rem);
-  letter-spacing: -0.07em;
-  line-height: 0.96;
+  margin: 0 0 8px;
+  font-size: clamp(2rem, 3vw, 2.25rem);
+  letter-spacing: -0.045em;
+  line-height: 1.08;
 }
 
 .demo-intro {
-  max-width: 51ch;
+  max-width: 62ch;
   margin: 0;
   color: var(--ink-soft);
-  font-size: 1.12rem;
-  line-height: 1.55;
-}
-
-.demo-hero-note {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  max-width: 330px;
-  margin-bottom: 8px;
-  border-top: 1px solid var(--line-strong);
-  padding-top: 18px;
-  color: var(--ink-soft);
-  font-size: 0.88rem;
+  font-size: 0.95rem;
   line-height: 1.5;
 }
 
-.demo-hero-note p {
-  margin: 0;
-}
-
-.demo-hero-note strong {
-  color: var(--ink);
-  font-weight: 650;
-}
-
-.demo-note-mark {
-  display: grid;
-  flex: 0 0 24px;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--green-soft);
-  color: var(--green);
-  font-size: 0.8rem;
-  font-weight: 800;
-}
-
 .demo-examples {
-  padding-bottom: 68px;
+  padding-bottom: 24px;
 }
 
-.demo-section-heading {
+.demo-warning {
   display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: 40px;
-  margin-bottom: 32px;
-}
-
-.demo-section-heading h2 {
-  max-width: 19ch;
-  margin: 17px 0 0;
-  font-size: clamp(2.1rem, 4vw, 3.65rem);
-  letter-spacing: -0.055em;
-  line-height: 1.02;
-}
-
-.demo-section-heading > p {
-  max-width: 37ch;
-  margin: 0 0 5px;
+  align-items: baseline;
+  gap: 12px;
+  margin: 0 0 18px;
+  border-left: 3px solid var(--signal);
+  background: var(--signal-soft);
+  padding: 10px 14px;
   color: var(--ink-soft);
-  font-size: 0.9rem;
+  font-size: 0.79rem;
+  line-height: 1.45;
+}
+
+.demo-warning strong {
+  flex: 0 0 auto;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.demo-warning p {
+  margin: 0;
 }
 
 .demo-grid {
@@ -764,12 +716,12 @@ h1 {
 
 .demo-token-card {
   display: flex;
-  min-height: 342px;
+  min-height: 254px;
   flex-direction: column;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-md);
   background: rgba(251, 247, 238, 0.78);
-  padding: 21px 21px 19px;
+  padding: 18px 19px 17px;
   transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
 }
 
@@ -827,7 +779,7 @@ h1 {
 }
 
 .demo-token-card h3 {
-  margin: 20px 0 2px;
+  margin: 14px 0 2px;
   font-size: 1.35rem;
   letter-spacing: -0.04em;
   line-height: 1.1;
@@ -850,7 +802,7 @@ h1 {
 
 .demo-token-description {
   max-width: 34ch;
-  margin: 18px 0 14px;
+  margin: 10px 0 14px;
   color: var(--ink-soft);
   font-size: 0.88rem;
   line-height: 1.5;
@@ -904,6 +856,13 @@ h1 {
   gap: 30px;
   border-top: 1px solid var(--line-strong);
   padding: 28px 0 82px;
+}
+
+.demo-affiliation-note {
+  margin: 14px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.45;
 }
 
 .demo-footer-note p {
@@ -1270,6 +1229,38 @@ h1 {
   color: var(--ink-soft);
   font-size: 0.78rem;
   line-height: 1.45;
+}
+
+.report-education-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: -2px 32px 19px;
+  border: 1px solid #e3d39a;
+  border-left: 3px solid var(--signal);
+  border-radius: 10px;
+  background: var(--signal-soft);
+  padding: 12px 14px;
+  color: var(--ink-soft);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.report-education-note svg {
+  flex: 0 0 19px;
+  width: 19px;
+  height: 19px;
+  margin-top: 1px;
+  color: var(--green);
+}
+
+.report-education-note p {
+  margin: 0;
+}
+
+.report-education-note strong {
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .live-limitations h3 {
@@ -2008,8 +1999,26 @@ h1 {
     min-height: 72px;
   }
 
+  .site-header {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding-bottom: 11px;
+  }
+
   .main-nav {
-    display: none;
+    display: flex;
+    width: 100%;
+    order: 3;
+    justify-content: space-between;
+    gap: 10px;
+    margin-left: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 8px;
+  }
+
+  .main-nav a {
+    font-size: 0.71rem;
+    white-space: nowrap;
   }
 
   .header-action {
@@ -2197,7 +2206,8 @@ h1 {
   }
 
   .report-note,
-  .report-lead {
+  .report-lead,
+  .report-education-note {
     margin-right: 19px;
     margin-left: 19px;
   }
@@ -2270,14 +2280,8 @@ h1 {
 
 @media (max-width: 900px) {
   .demo-hero {
-    grid-template-columns: 1fr;
-    gap: 35px;
-    padding-top: 47px;
-    padding-bottom: 54px;
-  }
-
-  .demo-hero-note {
-    max-width: 430px;
+    padding-top: 32px;
+    padding-bottom: 20px;
   }
 
   .demo-grid {
@@ -2291,34 +2295,28 @@ h1 {
   }
 
   .demo-hero {
-    padding: 38px 0 47px;
-  }
-
-  .demo-back-link {
-    margin-bottom: 25px;
+    padding: 28px 0 18px;
   }
 
   .demo-hero h1 {
-    max-width: 10ch;
-    margin-top: 17px;
-    font-size: clamp(3.1rem, 15vw, 4.35rem);
+    max-width: none;
+    margin: 0 0 7px;
+    font-size: clamp(1.625rem, 7vw, 1.75rem);
+    line-height: 1.1;
   }
 
   .demo-intro {
-    font-size: 1rem;
+    font-size: 0.92rem;
   }
 
-  .demo-section-heading {
+  .demo-warning {
     display: block;
-    margin-bottom: 25px;
+    padding: 10px 12px;
   }
 
-  .demo-section-heading h2 {
-    margin-top: 15px;
-  }
-
-  .demo-section-heading > p {
-    margin-top: 18px;
+  .demo-warning strong {
+    display: block;
+    margin-bottom: 3px;
   }
 
   .demo-grid {
