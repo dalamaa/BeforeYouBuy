@@ -221,18 +221,18 @@ function caseMarkdown(testCase) {
     `- Address: \`${testCase.address}\``,
     `- Selection bucket: ${testCase.bucket}`,
     `- Request: **PASS** HTTP 200; info=${report.endpointStatus.info}; data=${report.endpointStatus.data}; partial=${report.partial}`,
-    `- Generated headline: **${report.lead.title}**`,
-    `- Generated summary: ${report.lead.summary}`,
-    `- Generated interpretation: ${report.lead.interpretation}`,
+    `- Verdict: **${report.lead.title}**`,
+    `- Why: ${report.lead.summary}`,
+    `- Money consequence: ${report.lead.moneyConsequence || report.lead.interpretation}`,
+    `- Reassuring signals: ${(report.lead.reassurance || []).join(" ") || "None identified."}`,
     `- Counts: concern=${report.counts.concern}; unknown=${report.counts.unknown}; information=${report.counts.context}; favorable=${report.counts.clear}`,
     "- Findings:",
   ];
   for (const finding of findings) {
     lines.push(`  - **${finding.technicalLabel}** — ${finding.statusLabel}${finding.concernLevel ? ` (${finding.concernLevel})` : ""}; ${finding.question}; ${shortMetricValue(finding)}; basis: ${(finding.technical && finding.technical.classificationBasis) || "CoinGecko-reported evidence"}; explanation: ${finding.summary}`);
   }
-  lines.push("- Generated next steps:");
-  for (const step of report.nextSteps || []) lines.push(`  - ${step}`);
-  lines.push("- Important unresolved uncertainty:");
+  lines.push(`- Bottom line: ${report.lead.bottomLine || (report.nextSteps || [])[0] || "Use the warnings above to decide whether this is a risk you are willing to take."}`);
+  lines.push("- Unanswered:");
   for (const finding of listFindings(report, "unknown")) lines.push(`  - ${finding.technicalLabel}: ${finding.summary}`);
   if (!listFindings(report, "unknown").length) lines.push("  - No individual check was returned as unknown; this does not establish safety.");
   return `${lines.join("\n")}\n`;

@@ -117,6 +117,18 @@ function screeningReport({ reserve = "20000", holderCount = 100, topTen = "40", 
   });
 }
 
+function fixtureReport({ infoOverrides = {}, dataOverrides = {}, mutateData = null } = {}) {
+  const dataPayload = makeData(ADDRESS, dataOverrides);
+  if (mutateData) mutateData(dataPayload);
+  return handler._test.makeReport({
+    address: ADDRESS,
+    info: { status: "ok", payload: makeInfo(ADDRESS, infoOverrides) },
+    data: { status: "ok", payload: dataPayload },
+    checkedAt: "2026-12-12T00:00:00Z",
+    checkAgainUrl: "https://example.com/?address=test",
+  });
+}
+
 async function main() {
   const originalFetch = global.fetch;
   const originalKey = process.env.COINGECKO_API_KEY;
@@ -147,21 +159,19 @@ async function main() {
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").technical.displayValue, "6");
     assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").question, "Can someone freeze my tokens?");
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").result, "6 sells in 24h");
-    assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").resultDetail, "approximately 615.0 thousand tokens · estimated at approximately $307.50 thousand");
-    assert.equal(finding(livePayload.report, "sudden-price-loss", "developer-holdings").resultDetail, "125.0 thousand tokens · estimated at $62.50 thousand");
-    assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").resultDetail, "8 buys · 3 sellers reported · $777.00 volume");
-    assert.equal(livePayload.report.lead.label, "Your report summary");
-    assert.equal(livePayload.report.lead.title, "A small group holds 61.50% of the supply; 12.50% reported held by an identified developer-linked address.");
-    assert.match(livePayload.report.lead.summary, /active mint authority/);
-    assert.match(livePayload.report.lead.interpretation, /active mint authority/);
-    assert.ok(livePayload.report.nextSteps.some((step) => step.includes("create additional tokens")));
-    assert.ok(livePayload.report.nextSteps.some((step) => step.includes("biggest wallet groups")));
-    assert.equal(livePayload.report.nextSteps.length, 3);
+    assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").resultDetail, "approximately 615,000 tokens · estimated at approximately $307,500");
+    assert.equal(finding(livePayload.report, "sudden-price-loss", "developer-holdings").resultDetail, "125,000 tokens · estimated at $62,500");
+    assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").resultDetail, "8 buys · 3 sellers reported · $777 volume");
+    assert.equal(livePayload.report.lead.label, "Bottom line");
+    assert.equal(livePayload.report.lead.title, "High risk — proceed with caution");
+    assert.match(livePayload.report.lead.summary, /concentrated|trading reserves|developer-linked/i);
+    assert.match(livePayload.report.lead.interpretation, /small sale|trading (reserve|money)|initial money/i);
+    assert.equal(livePayload.report.nextSteps.length, 1);
     assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").statusLabel, "Disabled");
     assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").statusTone, "clear");
-    assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").statusLabel, "Risk detected");
-    assert.equal(finding(livePayload.report, "getting-money-back", "pool-reserves").statusLabel, "Risk detected");
-    assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").statusLabel, "Sales recorded");
+    assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").statusLabel, "Supply is concentrated");
+    assert.equal(finding(livePayload.report, "getting-money-back", "pool-reserves").statusLabel, "Thin trading market");
+    assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").statusLabel, "Recent activity reported");
     assert.equal(finding(livePayload.report, "getting-money-back", "selling-restrictions").statusLabel, "Not verified");
     assert.deepEqual(livePayload.report.counts, { concern: 4, clear: 1, context: 1, unknown: 1 });
     assert.equal(JSON.stringify(livePayload).includes("fixture-key"), false);
@@ -174,13 +184,18 @@ async function main() {
     assert.equal(sampleReport.isFictional, true);
     assert.equal(finding(sampleReport, "sudden-price-loss", "holder-concentration").status, "concern");
     assert.equal(finding(sampleReport, "sudden-price-loss", "holder-concentration").result, "78%");
-    assert.equal(sampleReport.lead.title, "A small group holds 78% of the supply.");
-    assert.equal(sampleReport.nextSteps.length, 3);
-    assert.equal(finding(sampleReport, "sudden-price-loss", "holder-concentration").technical.source, "Fictional sample evidence");
-    assert.match(sampleReport.limitations[0], /fictional report/i);
+    assert.equal(sampleReport.lead.title, "High risk — proceed with caution");
+    assert.equal(sampleReport.nextSteps.length, 1);
+    assert.equal(finding(sampleReport, "sudden-price-loss", "holder-concentration").technical.source, "Simulated example data");
+    assert.deepEqual(sampleReport.limitations, []);
+    assert.equal(sampleReport.disclaimer, "This report summarizes available token data at the time checked. It identifies warning signs but cannot guarantee safety, future value or successful sales.");
     assert.doesNotMatch(JSON.stringify(sampleReport), /Actual CoinGecko value/);
     assert.doesNotMatch(JSON.stringify(sampleReport), /CoinGecko (recorded|reported|reports|flagged)/);
     assert.doesNotMatch(JSON.stringify(sampleReport), /marked value|seller counts/);
+    assert.equal(handler._test.formatReadableTokenQuantity(780000), "780,000 tokens");
+    assert.equal(handler._test.formatReadableTokenQuantity(35_540_000_000_000), "35.54 trillion tokens");
+    assert.equal(handler._test.formatReadableUsd(18420), "$18,420");
+    assert.equal(handler._test.formatReadableUsd(0.934426953652359), "$0.93");
 
     delete process.env.COINGECKO_API_KEY;
     const missingConfig = await call({ method: "GET", url: `/api/check-token?address=${OTHER_ADDRESS}`, headers: { host: "localhost:3000" } });
@@ -224,7 +239,7 @@ async function main() {
     assert.equal(finding(direct, "sudden-price-loss", "holder-concentration").concernLevel, "heightened");
     assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").status, "clear");
     assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").technical.displayValue, "0");
-    assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").resultDetail, "0 tokens · estimated at $0.00");
+    assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").resultDetail, "0 tokens · estimated at $0");
     assert.equal(direct.educationalNote, null);
 
     const lowHoldersWithoutConcentration = handler._test.makeReport({
@@ -264,8 +279,8 @@ async function main() {
       checkedAt: "2026-12-12T00:00:00Z",
       checkAgainUrl: "https://example.com/?address=test",
     });
-    assert.equal(finding(noPrice, "sudden-price-loss", "holder-concentration").resultDetail, "approximately 615.0 thousand tokens · estimated dollar value unavailable");
-    assert.equal(finding(noPrice, "sudden-price-loss", "developer-holdings").resultDetail, "125.0 thousand tokens · estimated dollar value unavailable");
+    assert.equal(finding(noPrice, "sudden-price-loss", "holder-concentration").resultDetail, "approximately 615,000 tokens · estimated dollar value unavailable");
+    assert.equal(finding(noPrice, "sudden-price-loss", "developer-holdings").resultDetail, "125,000 tokens · estimated dollar value unavailable");
 
     const smallMarket = handler._test.makeReport({
       address: ADDRESS,
@@ -280,7 +295,7 @@ async function main() {
     assert.equal(finding(smallMarket, "getting-money-back", "pool-reserves").concernLevel, "heightened");
     assert.equal(finding(smallMarket, "sudden-price-loss", "holder-concentration").concernLevel, "heightened");
     assert.notEqual(finding(smallMarket, "sudden-price-loss", "holder-concentration").technical.supporting.find((item) => item.label === "Current token price").value, "$0");
-    assert.match(smallMarket.lead.title, /reported reserves|supply in the top 10/);
+    assert.equal(smallMarket.lead.title, "Avoid this token for now");
 
     const tinyReserve = handler._test.makeReport({
       address: ADDRESS,
@@ -298,11 +313,56 @@ async function main() {
       checkedAt: "2026-12-12T00:00:00Z",
       checkAgainUrl: "https://example.com/?address=test",
     });
-    assert.equal(finding(activeAuthorities, "sudden-price-loss", "mint-authority").statusLabel, "Risk detected");
-    assert.equal(finding(activeAuthorities, "control-over-tokens", "freeze-authority").statusLabel, "Risk detected");
-    assert.match(activeAuthorities.lead.interpretation, /active freeze authority/);
-    assert.ok(activeAuthorities.nextSteps.some((step) => step.includes("freeze authority")));
-    assert.ok(activeAuthorities.nextSteps.some((step) => step.includes("additional tokens")));
+    assert.equal(finding(activeAuthorities, "sudden-price-loss", "mint-authority").statusLabel, "More tokens can be created");
+    assert.equal(finding(activeAuthorities, "control-over-tokens", "freeze-authority").statusLabel, "Tokens can be frozen");
+    assert.match(activeAuthorities.lead.interpretation, /small sale|trading (reserve|money)|initial money/i);
+    assert.match(finding(activeAuthorities, "sudden-price-loss", "mint-authority").summary, /create more tokens/i);
+    assert.match(finding(activeAuthorities, "control-over-tokens", "freeze-authority").summary, /freeze/i);
+
+    const controlOnly = fixtureReport({
+      infoOverrides: { mint_authority: "yes", freeze_authority: "yes", is_honeypot: "no", developer_holding_percentage: "0", holders: { count: 1000, distribution_percentage: { top_10: "40" } } },
+      dataOverrides: { total_reserve_in_usd: "20000" },
+    });
+    assert.equal(controlOnly.lead.title, "Important control risks identified");
+    assert.match(controlOnly.lead.interpretation, /authorized party can freeze/i);
+
+    const zeroActivity = fixtureReport({
+      infoOverrides: { holders: { count: 2, distribution_percentage: { top_10: "100" } }, is_honeypot: "no" },
+      dataOverrides: { total_reserve_in_usd: "55200" },
+      mutateData: (payload) => {
+        payload.data.attributes.volume_usd = { h24: "0" };
+        payload.included[0].attributes.transactions.h24 = { buys: 0, sells: 0, buyers: 0, sellers: 0 };
+        payload.included[0].attributes.volume_usd = { h24: "0" };
+      },
+    });
+    assert.equal(zeroActivity.lead.title, "Avoid this token for now");
+    assert.equal(finding(zeroActivity, "getting-money-back", "recent-selling").statusLabel, "No recent selling activity");
+    assert.match(finding(zeroActivity, "getting-money-back", "recent-selling").summary, /struggle to sell/i);
+
+    const insufficientData = fixtureReport({
+      infoOverrides: {
+        mint_authority: null,
+        freeze_authority: null,
+        is_honeypot: "unknown",
+        holders: null,
+        developer_address: null,
+        developer_holding_percentage: null,
+      },
+      mutateData: (payload) => {
+        payload.included = [];
+        payload.data.attributes.total_reserve_in_usd = null;
+        payload.data.attributes.volume_usd = { h24: null };
+      },
+    });
+    assert.equal(insufficientData.lead.title, "Not enough information — avoid for now");
+    assert.ok(insufficientData.lead.unanswered.length >= 3);
+
+    const healthyMarket = fixtureReport({
+      infoOverrides: { mint_authority: "no", freeze_authority: "no", is_honeypot: "no", developer_holding_percentage: "0" },
+      dataOverrides: { total_reserve_in_usd: "20000" },
+    });
+    assert.equal(healthyMarket.lead.title, "No major concerns found");
+    assert.match(finding(healthyMarket, "getting-money-back", "recent-selling").statusLabel, /Recent activity/);
 
     const reserveAtConcernBoundary = finding(screeningReport({ reserve: "10000" }), "getting-money-back", "pool-reserves");
     const reserveConcern = finding(screeningReport({ reserve: "9999.99" }), "getting-money-back", "pool-reserves");
@@ -327,8 +387,10 @@ async function main() {
     const concentrationAtHeightenedBoundary = finding(screeningReport({ topTen: "80" }), "sudden-price-loss", "holder-concentration");
     const concentrationHeightened = finding(screeningReport({ topTen: "80.01" }), "sudden-price-loss", "holder-concentration");
     assert.equal(concentrationAtConcernBoundary.status, "context");
-    assert.equal(concentrationConcern.concernLevel, "concern");
-    assert.equal(concentrationAtHeightenedBoundary.concernLevel, "concern");
+    assert.equal(concentrationConcern.status, "context");
+    assert.equal(concentrationConcern.concernLevel, null);
+    assert.equal(concentrationAtHeightenedBoundary.status, "context");
+    assert.equal(concentrationAtHeightenedBoundary.concernLevel, null);
     assert.equal(concentrationHeightened.concernLevel, "heightened");
 
     const developerAtConcernBoundary = finding(screeningReport({ developer: "9.99" }), "sudden-price-loss", "developer-holdings");

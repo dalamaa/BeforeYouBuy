@@ -1231,6 +1231,14 @@ h1 {
   line-height: 1.45;
 }
 
+.before-buy-section p {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
 .report-education-note {
   display: flex;
   align-items: flex-start;
@@ -2140,7 +2148,7 @@ h1 {
   }
 
   .report-topline {
-    padding-top: 50px;
+    padding-top: 22px;
   }
 
   .sample-stamp {
@@ -2495,6 +2503,42 @@ h1 {
   transform: translate(-10px, 1px);
 }
 
+.finding-group {
+  margin-top: 24px;
+}
+
+.finding-group:first-child {
+  margin-top: 0;
+}
+
+.finding-group-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 0 32px 10px;
+}
+
+.finding-group-heading h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.06rem;
+  letter-spacing: -0.025em;
+}
+
+.finding-group-heading p {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+  line-height: 1.4;
+  text-align: right;
+}
+
+.finding-group-still-unanswered .finding-group-heading h3 {
+  color: #687886;
+}
+
 .finding-card-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2663,6 +2707,24 @@ h1 {
     grid-template-columns: 1fr;
     gap: 10px;
     padding: 0 19px;
+  }
+
+  .finding-group {
+    margin-top: 20px;
+  }
+
+  .finding-group-heading {
+    display: block;
+    padding: 0 19px 8px;
+  }
+
+  .finding-group-heading h3 {
+    font-size: 0.98rem;
+  }
+
+  .finding-group-heading p {
+    margin-top: 4px;
+    text-align: left;
   }
 
   .finding-card {

@@ -10,7 +10,7 @@ The static prototype can still be previewed without credentials:
 python3 -m http.server 8000
 ```
 
-That preview shows the clearly labeled illustrative report. The live lookup requires a Vercel-compatible runtime because the CoinGecko key must stay server-side.
+That preview shows the clearly labeled example report using simulated data. The live lookup requires a Vercel-compatible runtime because the CoinGecko key must stay server-side.
 
 For the live application, install the Vercel CLI if needed and run:
 
@@ -54,7 +54,7 @@ The report is organized around three consumer questions:
 3. Could someone control my tokens?
    - Active freeze authority.
 
-Every finding leads with the possible financial consequence. The collapsed `More details` panel includes the actual value, API field, source, freshness, supporting data, interpretation, limitation, and a CoinGecko documentation link. Missing and null data remains unknown. The app does not create an overall safety score, scam verdict, liquidity-lock claim, or guaranteed-sellability claim.
+Every finding leads with the possible financial consequence. The report first gives a deterministic consumer conclusion — such as `Avoid this token for now`, `High risk — proceed with caution`, `Important control risks identified`, `Not enough information — avoid for now`, or `No major concerns found` — then shows warnings, reassuring context, unanswered checks, and a bottom line. The collapsed `More details` panel includes the actual value, API field, source, freshness, supporting data, interpretation, limitation, and a CoinGecko documentation link. Missing and null data remains unknown. The app does not create a numerical safety score or claim to prove fraud.
 
 ### Screening indicators
 
@@ -67,7 +67,7 @@ The interpretation layer uses one centralized set of provisional consumer-screen
 - Active mint or freeze authority: concern when CoinGecko reports it as active.
 - Positive CoinGecko selling-restriction indicator: heightened concern.
 
-CoinGecko supplies the security indicators and numerical fields. BeforeYouBuy applies the documented numerical screening rules, combines related values such as holder count and top-10 concentration, prioritizes the resulting findings, and translates them into plain-English financial consequences. These cutoffs are transparent consumer heuristics, not externally validated fraud predictors, universal liquidity standards, safety guarantees, or evidence of common wallet control. A triggered indicator is a reason to investigate the specific evidence, not an accusation. Missing information remains `Not verified`.
+CoinGecko supplies the security indicators and numerical fields. BeforeYouBuy applies the documented screening rules, combines related values such as holder count, concentration, reserves and recent activity, and translates the result into plain-English financial consequences. A serious exit concern can outweigh reassuring signals; broad ownership, healthy reserves and active trading can keep concentration from being treated as a standalone conclusion. These rules identify concerns rather than prove fraud, and missing information remains `Not verified`.
 
 ## Sharing and PDF export
 
@@ -75,7 +75,7 @@ After a live check, the report offers:
 
 - Native device sharing when `navigator.share` is available.
 - A shareable URL containing the token address. It retrieves fresh CoinGecko data when opened.
-- A dated PDF snapshot containing the plain-English findings, technical evidence, unknowns, limitations, CoinGecko attribution, and a clickable link to check the token again.
+- A dated PDF snapshot containing the same bottom line, plain-English findings, technical evidence, CoinGecko attribution, and a clickable link to check the token again.
 
 No account, wallet, or database is required.
 

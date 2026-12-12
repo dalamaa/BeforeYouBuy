@@ -80,12 +80,15 @@ function formatReadableUsd(value) {
   const amount = numberValue(value);
   if (amount === null) return "Not reported";
   const absolute = Math.abs(amount);
-  if (absolute >= 1_000_000_000_000) return `$${(amount / 1_000_000_000_000).toFixed(2)} trillion`;
-  if (absolute >= 1_000_000_000) return `$${(amount / 1_000_000_000).toFixed(2)} billion`;
-  if (absolute >= 1_000_000) return `$${(amount / 1_000_000).toFixed(2)} million`;
-  if (absolute >= 1_000) return `$${(amount / 1_000).toFixed(2)} thousand`;
+  const compactUnit = (unit, divisor) => {
+    const rounded = (amount / divisor).toFixed(2).replace(/\.00$/, "").replace(/(\.\d)0$/, "$1");
+    return `$${rounded} ${unit}`;
+  };
+  if (absolute >= 1_000_000_000_000) return compactUnit("trillion", 1_000_000_000_000);
+  if (absolute >= 1_000_000_000) return compactUnit("billion", 1_000_000_000);
+  if (absolute >= 1_000_000) return compactUnit("million", 1_000_000);
   if (absolute > 0 && absolute < 0.01) return formatExactUsd(amount);
-  return `$${amount.toFixed(2)}`;
+  return `$${new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(amount)}`;
 }
 
 function formatExactUsd(value) {
@@ -126,10 +129,14 @@ function formatReadableTokenQuantity(value, approximate = false) {
   if (amount === null) return "Not reported";
   const prefix = approximate ? "approximately " : "";
   const absolute = Math.abs(amount);
-  if (absolute >= 1_000_000_000_000) return `${prefix}${(amount / 1_000_000_000_000).toFixed(1)} trillion tokens`;
-  if (absolute >= 1_000_000_000) return `${prefix}${(amount / 1_000_000_000).toFixed(1)} billion tokens`;
-  if (absolute >= 1_000_000) return `${prefix}${(amount / 1_000_000).toFixed(1)} million tokens`;
-  if (absolute >= 1_000) return `${prefix}${(amount / 1_000).toFixed(1)} thousand tokens`;
+  const compactUnit = (unit, divisor) => {
+    const rounded = (amount / divisor).toFixed(2).replace(/\.00$/, "").replace(/(\.\d)0$/, "$1");
+    return `${prefix}${rounded} ${unit} tokens`;
+  };
+  if (absolute >= 1_000_000_000_000) return compactUnit("trillion", 1_000_000_000_000);
+  if (absolute >= 1_000_000_000) return compactUnit("billion", 1_000_000_000);
+  if (absolute >= 1_000_000) return compactUnit("million", 1_000_000);
+  if (absolute >= 1_000) return `${prefix}${formatTokenQuantity(amount)} tokens`;
   return `${prefix}${formatTokenQuantity(amount)} tokens`;
 }
 
@@ -151,21 +158,30 @@ function shortAddress(address) {
 }
 
 function displayStatus(status, id, value) {
-  if (status === "concern") return "Risk detected";
+  if (status === "concern") {
+    if (id === "freeze-authority") return "Tokens can be frozen";
+    if (id === "mint-authority") return "More tokens can be created";
+    if (id === "selling-restrictions") return "Selling may be restricted";
+    if (id === "holder-concentration") return "Supply is concentrated";
+    if (id === "developer-holdings") return "Large developer holding";
+    if (id === "pool-reserves") return numberValue(value) < SCREENING_RULES.reportedReserveHeightenedUsd ? "Very little trading money" : "Thin trading market";
+    if (id === "recent-selling") return "No recent selling activity";
+    return "Concern identified";
+  }
   if (status === "unknown") return "Not verified";
   if (id === "mint-authority" || id === "freeze-authority") {
     return authorityResult(value) === "No" ? "Disabled" : "Not verified";
   }
-  if (id === "selling-restrictions") return "Not verified";
+  if (id === "selling-restrictions") return "No restriction flagged";
   if (id === "developer-holdings" || id === "holder-concentration") return "Holdings reported";
   if (id === "pool-reserves") return "Reserves reported";
-  if (id === "recent-selling") return "Sales recorded";
+  if (id === "recent-selling") return "Recent activity reported";
   return status === "clear" ? "No issue found" : "Not verified";
 }
 
 function statusTone(status, label) {
   if (status === "concern") return "concern";
-  if (label === "Disabled" || label === "Sales recorded") return "clear";
+  if (label === "Disabled" || label === "Recent activity reported" || label === "No restriction flagged") return "clear";
   if (label === "Not verified") return "unknown";
   return "context";
 }
@@ -638,6 +654,112 @@ function buildNextSteps({ findings }) {
   return steps.slice(0, 3);
 }
 
+function buildConsumerAssessment({ findings, reportedReserve, poolSummary, activityVolume, endpointStatus }) {
+  const byId = (id) => findings.find((finding) => finding.id === id);
+  const activity = byId("recent-selling");
+  const restrictions = byId("selling-restrictions");
+  const reserves = byId("pool-reserves");
+  const concentration = byId("holder-concentration");
+  const developer = byId("developer-holdings");
+  const mint = byId("mint-authority");
+  const freeze = byId("freeze-authority");
+  const unknowns = findings.filter((finding) => finding.status === "unknown");
+  const sells = poolSummary && poolSummary.sells;
+  const buys = poolSummary && poolSummary.buys;
+  const volume = poolSummary && poolSummary.volumeUsd !== null ? poolSummary.volumeUsd : activityVolume;
+  const noRecentActivity = sells === 0 && buys === 0 && volume === 0;
+  const noRecordedSales = sells === 0;
+  const activeMarket = [sells, buys, volume].some((value) => value !== null && value > 0);
+  const extremelyLowReserve = reportedReserve !== null && reportedReserve < SCREENING_RULES.reportedReserveHeightenedUsd;
+  const lowReserve = reportedReserve !== null && reportedReserve < SCREENING_RULES.reportedReserveConcernUsd;
+  const severeConcentration = concentration && concentration.status === "concern" && concentration.concernLevel === "heightened";
+  const concentrationWithWeakMarket = severeConcentration && (lowReserve || !activeMarket);
+  const materialUnknowns = unknowns.length >= 3 || (unknowns.length >= 2 && !activeMarket && reportedReserve === null);
+  const severeRestriction = restrictions && restrictions.status === "concern";
+  const activeAuthority = (mint && mint.status === "concern") || (freeze && freeze.status === "concern");
+  const otherConcern = (concentration && concentration.status === "concern")
+    || (developer && developer.status === "concern")
+    || lowReserve
+    || noRecordedSales;
+
+  let verdict;
+  let tone;
+  let bottomLine;
+  if (severeRestriction || noRecentActivity || extremelyLowReserve && severeConcentration || concentrationWithWeakMarket) {
+    verdict = "Avoid this token for now";
+    tone = "avoid";
+    bottomLine = "Do not risk money on this token while these exit and market conditions remain.";
+  } else if (materialUnknowns && !activeMarket && reportedReserve === null) {
+    verdict = "Not enough information — avoid for now";
+    tone = "unknown";
+    bottomLine = "Avoid risking money until the missing information is available and the token shows a functioning market.";
+  } else if (activeAuthority && otherConcern) {
+    verdict = "High risk — proceed with caution";
+    tone = "caution";
+    bottomLine = "If you proceed, treat this as money you could lose: the token has both control or ownership concerns and a weaker market signal.";
+  } else if (activeAuthority) {
+    verdict = "Important control risks identified";
+    tone = "control";
+    bottomLine = "The market may be active, but an authority can change how the token behaves. Treat that control as a material risk.";
+  } else if (otherConcern) {
+    verdict = "High risk — proceed with caution";
+    tone = "caution";
+    bottomLine = "Only proceed if you are prepared to lose the money and accept that selling or value can be difficult.";
+  } else {
+    verdict = "No major concerns found";
+    tone = "clear";
+    bottomLine = "No major concerns were found in the available checks. That is a limited positive finding, not a promise of safety or profit.";
+  }
+
+  const why = [];
+  const addWhy = (text) => {
+    if (text && !why.includes(text)) why.push(text);
+  };
+  if (severeRestriction) addWhy(restrictions.summary);
+  if (noRecentActivity) addWhy(activity.summary);
+  else if (noRecordedSales) addWhy(activity.summary);
+  if (extremelyLowReserve) addWhy(reserves.summary);
+  else if (lowReserve) addWhy(reserves.summary);
+  if (concentration && concentration.status === "concern") addWhy(concentration.summary);
+  if (developer && developer.status === "concern") addWhy(developer.summary);
+  if (freeze && freeze.status === "concern") addWhy(freeze.summary);
+  if (mint && mint.status === "concern") addWhy(mint.summary);
+  if (materialUnknowns && !why.length) addWhy("Several important checks were not verified, so the report cannot establish that this token is safe to buy or easy to sell.");
+  if (!why.length) addWhy(activeMarket ? activity.summary : "The available data did not identify a major concern, but the market evidence is limited.");
+
+  let moneyConsequence = "The available data does not show a specific major obstacle to buying or selling this token.";
+  if (severeRestriction) moneyConsequence = "Selling could be blocked entirely, leaving your money trapped.";
+  else if (noRecentActivity) moneyConsequence = "With no recent market activity, there may be no buyer when you need to sell.";
+  else if (extremelyLowReserve) moneyConsequence = "There may not be enough trading money to turn even a small holding back into cash.";
+  else if (lowReserve) moneyConsequence = "The token may not have enough trading money to absorb your sale, so getting your initial money back could be difficult.";
+  else if (concentration && concentration.status === "concern") moneyConsequence = "A sudden fall could leave you unable to recover what you put in.";
+  else if (freeze && freeze.status === "concern") moneyConsequence = "An authorized party can freeze token accounts, which could prevent you from transferring or selling.";
+  else if (mint && mint.status === "concern") moneyConsequence = "More tokens can be created, reducing your share of the supply and potentially putting pressure on the token's value.";
+  else if (noRecordedSales) moneyConsequence = "With no recent sales, you may struggle to find a buyer when you need to exit.";
+  else if (activeMarket) moneyConsequence = "Recent buying and selling activity shows a functioning market at the time checked, but it does not guarantee the market will still be there when you sell.";
+
+  const reassurance = [];
+  if (activeMarket && sells > 0) reassurance.push(`${formatNumber(sells)} token sales were recorded in the last 24 hours.`);
+  if (reportedReserve !== null && reportedReserve >= SCREENING_RULES.reportedReserveConcernUsd) reassurance.push(`${formatReadableUsd(reportedReserve)} in trading reserves was reported.`);
+  if (mint && mint.status === "clear" && freeze && freeze.status === "clear") reassurance.push("Minting and transfer-freezing authorities are disabled.");
+  if (concentration && concentration.status === "context") reassurance.push(concentration.summary);
+
+  const unanswered = unknowns.map((finding) => finding.summary);
+  if (endpointStatus && (endpointStatus.info !== "ok" || endpointStatus.data !== "ok")) {
+    unanswered.unshift("Some token data was unavailable when this report was generated.");
+  }
+  return {
+    verdict,
+    tone,
+    status: tone === "clear" ? "context" : tone === "unknown" ? "unknown" : "concern",
+    why: why.slice(0, 3),
+    moneyConsequence,
+    reassurance: reassurance.slice(0, 3),
+    unanswered: [...new Set(unanswered)].slice(0, 4),
+    bottomLine,
+  };
+}
+
 function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional = false }) {
   const infoData = info && info.payload && info.payload.data;
   const dataData = data && data.payload && data.payload.data;
@@ -772,6 +894,17 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional
   const holderBaseConcern = holderCountNumber !== null && holderCountNumber < SCREENING_RULES.holderCountConcern;
   const holderBaseHeightened = holderCountNumber !== null && holderCountNumber < SCREENING_RULES.holderCountHeightened;
   const concentrationDataAvailable = topTenNumber !== null || holderCountNumber !== null;
+  const activeMarketEvidence = [poolSummary.sells, poolSummary.buys, poolSummary.volumeUsd]
+    .concat(numberValue(dataAttributes.volume_usd && dataAttributes.volume_usd.h24))
+    .some((value) => value !== null && value > 0);
+  const concentrationHasContext = topTenNumber !== null
+    && topTenNumber > SCREENING_RULES.topTenConcentrationConcernPct
+    && topTenNumber <= SCREENING_RULES.topTenConcentrationHeightenedPct
+    && holderCountNumber !== null
+    && holderCountNumber >= SCREENING_RULES.holderCountConcern
+    && reportedReserve !== null
+    && reportedReserve >= SCREENING_RULES.reportedReserveConcernUsd
+    && activeMarketEvidence;
   const concentrationFinding = !concentrationDataAvailable
     ? unknownFinding({
         id: "holder-concentration",
@@ -787,7 +920,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional
       })
     : makeFinding({
         id: "holder-concentration",
-        status: concentrationConcern || holderBaseConcern ? "concern" : topTenNumber === null ? "unknown" : "context",
+        status: concentrationHasContext ? "context" : concentrationConcern || holderBaseConcern ? "concern" : topTenNumber === null ? "unknown" : "context",
         title: holderBaseConcern && concentrationConcern
           ? `Only ${formatNumber(holderCount)} holders are reported, and the top 10 hold ${formatPercent(topTen)} of the supply.`
           : holderBaseConcern
@@ -854,7 +987,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional
             ? `A known developer-linked address holds about ${formatPercent(developerNumber)} of the supply.`
             : developerNumber > 0
               ? `CoinGecko reports ${formatPercent(developerNumber)} held by its known developer-linked address.`
-              : "CoinGecko reports 0% held by its known developer-linked address.",
+              : "No balance was found for the identified developer-linked address.",
           summary: developerNumber >= SCREENING_RULES.developerHoldingConcernPct
             ? developerMarked
               ? `The identified address holds ${markedHoldingSentence(developerMarked)}. If that address sells, the price could fall quickly.`
@@ -865,7 +998,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional
                 : `CoinGecko reported ${formatPercent(developerNumber)} for the identified developer-linked address, but not enough supply or price data to estimate its quantity and dollar value.`
               : developerMarked
                 ? `The identified address holds ${markedHoldingSentence(developerMarked)}. Other wallets or developer connections may not be included.`
-                : "The identified developer-linked address reports 0%, but not enough supply or price data to estimate quantity and dollar value. Other wallets or developer connections may not be included.",
+                : "No balance was found for the identified developer-linked address. Other wallets or developer connections may not be included.",
           technical: makeTechnical({
             check: "Developer-linked holdings",
             value: developerHolding,
@@ -910,7 +1043,9 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional
           ? `Only ${formatReadableUsd(reportedReserve)} in reported trading reserves.`
           : `${reserveLabel}: ${formatUsd(reportedReserve)}.`,
         summary: reserveConcern
-          ? `CoinGecko reports ${formatReadableUsd(reportedReserve)} in token-side reserves across ${formatNumber(poolSummary.poolCount)} returned pool${poolSummary.poolCount === 1 ? "" : "s"}. That is below ${formatExactUsd(SCREENING_RULES.reportedReserveConcernUsd)} screening level${reserveHeightened ? ` and below the ${formatExactUsd(SCREENING_RULES.reportedReserveHeightenedUsd)} heightened level` : ""}; an actual quote is still needed.`
+          ? reserveHeightened && reportedReserve < 1
+            ? `Less than $1 in reported trading reserves. You could struggle to sell even a small investment and get your money back.`
+            : `Only ${formatReadableUsd(reportedReserve)} in reported trading reserves across ${formatNumber(poolSummary.poolCount)} returned pool${poolSummary.poolCount === 1 ? "" : "s"}. You could struggle to sell even a small investment and get your money back.`
           : `Trading reserves total ${formatReadableUsd(reportedReserve)} across ${formatNumber(poolSummary.poolCount)} returned pool${poolSummary.poolCount === 1 ? "" : "s"}. The displayed price may not be available for a sale.`,
         technical: makeTechnical({
           check: "Reported trading pool reserves",
@@ -950,9 +1085,18 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional
       })
     : makeFinding({
         id: "recent-selling",
-        status: "context",
-        title: `${formatNumber(poolSummary.sells)} recorded token sells in the last 24 hours.`,
-        summary: `CoinGecko recorded ${formatNumber(poolSummary.sells)} sells, ${formatNumber(poolSummary.buys)} buys and ${formatReadableUsd(activityVolume)} in returned-pool volume over 24 hours. Recorded sales do not guarantee your sale will work.`,
+        status: poolSummary.sells === 0 ? "concern" : "context",
+        concernLevel: poolSummary.sells === 0 && poolSummary.buys === 0 && activityVolume === 0 ? "heightened" : null,
+        title: poolSummary.sells === 0
+          ? poolSummary.buys === 0 && activityVolume === 0
+            ? "No purchases, sales or trading volume were recorded in the last 24 hours."
+            : "No token sales were recorded in the last 24 hours."
+          : `${formatNumber(poolSummary.sells)} token sales were recorded in the last 24 hours.`,
+        summary: poolSummary.sells === 0
+          ? poolSummary.buys === 0 && activityVolume === 0
+            ? "There is no recent market activity showing that buyers and sellers can exchange this token. You may struggle to sell and get your money back."
+            : `CoinGecko recorded ${formatNumber(poolSummary.buys)} buys but no token sales in the returned pools over 24 hours. That may make selling difficult.`
+          : `CoinGecko recorded ${formatNumber(poolSummary.sells)} sales, ${formatNumber(poolSummary.buys)} buys and ${formatReadableUsd(activityVolume)} in returned-pool volume over 24 hours. This shows an active market, but does not promise that your sale will work.`,
         technical: makeTechnical({
           check: "Recent recorded selling activity",
           value: poolSummary.sells,
@@ -1058,29 +1202,24 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional
     summary[finding.status] = (summary[finding.status] || 0) + 1;
     return summary;
   }, { concern: 0, clear: 0, context: 0, unknown: 0 });
-  const lead = {
-    status: concerns.length ? "concern" : unknowns.length ? "unknown" : "context",
-    label: "Your report summary",
-    title: buildReportTitle({ findings: allFindings }),
-    summary: buildReportSummary({ tokenName, tokenSymbol, findings: allFindings }),
-    interpretation: buildReportInterpretation({ findings: allFindings }),
-  };
-  const nextSteps = buildNextSteps({ findings: allFindings });
-
   const endpointStatus = {
     info: info ? info.status : "unknown",
     data: data ? data.status : "unknown",
   };
-  const limitations = [
-    "CoinGecko data can be delayed, incomplete, or change after this report is generated.",
-    "A top-wallet percentage can include exchanges, pools, burn addresses, or grouped wallets; it does not identify intent.",
-    "Pool reserves and recorded sells describe recent market data, not a guarantee that your future sale will execute at a fair price.",
-    "This report does not verify liquidity locking, creator wallet history, or token impersonation.",
-    `This report uses provisional consumer-screening heuristics: reserves below ${formatExactUsd(SCREENING_RULES.reportedReserveConcernUsd)} (heightened below ${formatExactUsd(SCREENING_RULES.reportedReserveHeightenedUsd)}), fewer than ${SCREENING_RULES.holderCountConcern} reported holders (heightened below ${SCREENING_RULES.holderCountHeightened}), top-10 concentration above ${SCREENING_RULES.topTenConcentrationConcernPct}% (heightened above ${SCREENING_RULES.topTenConcentrationHeightenedPct}%), and developer-linked holdings at or above ${SCREENING_RULES.developerHoldingConcernPct}% (heightened at or above ${SCREENING_RULES.developerHoldingHeightenedPct}%). These are not universal financial standards, fraud predictors, safety scores or proof of common control.`,
-  ];
-  if (endpointStatus.info !== "ok" || endpointStatus.data !== "ok") {
-    limitations.unshift("One CoinGecko endpoint was unavailable, so some findings are partial or unknown.");
-  }
+  const assessment = buildConsumerAssessment({ findings: allFindings, reportedReserve, poolSummary, activityVolume, endpointStatus });
+  const lead = {
+    status: assessment.status,
+    tone: assessment.tone,
+    label: "Bottom line",
+    title: assessment.verdict,
+    summary: assessment.why.join(" "),
+    interpretation: assessment.moneyConsequence,
+    why: assessment.why,
+    moneyConsequence: assessment.moneyConsequence,
+    reassurance: assessment.reassurance,
+    unanswered: assessment.unanswered,
+    bottomLine: assessment.bottomLine,
+  };
 
   return {
     schemaVersion: 1,
@@ -1101,32 +1240,30 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional
     },
     endpointStatus,
     partial: endpointStatus.info !== "ok" || endpointStatus.data !== "ok",
+    assessment,
     lead,
     counts,
     sections,
-    nextSteps,
-    limitations,
+    nextSteps: [assessment.bottomLine],
+    limitations: [],
+    disclaimer: "This report summarizes available token data at the time checked. It identifies warning signs but cannot guarantee safety, future value or successful sales.",
   };
 }
 
 function replaceFictionalLanguage(value) {
   if (typeof value !== "string") return value;
   return value
-    .replaceAll("CoinGecko-reported security indicator", "Fictional sample security indicator")
-    .replaceAll("CoinGecko-reported market activity", "Fictional sample market activity")
-    .replaceAll("CoinGecko holder data", "fictional sample holder data")
-    .replaceAll("CoinGecko-reported developer-linked percentage", "fictional sample developer-linked percentage")
-    .replaceAll("CoinGecko-reported token-side reserve data", "fictional sample token-side reserve data")
-    .replaceAll("CoinGecko did not", "The fictional sample did not")
-    .replaceAll("CoinGecko flagged", "The fictional sample flagged")
-    .replaceAll("CoinGecko reports", "The fictional sample reports")
-    .replaceAll("CoinGecko reported", "The fictional sample reported")
-    .replaceAll("CoinGecko recorded", "The fictional sample recorded")
-    .replaceAll("CoinGecko's", "The fictional sample's")
-    .replaceAll("CoinGecko data", "fictional sample data")
-    .replaceAll("CoinGecko returned", "The fictional sample returned")
-    .replaceAll("CoinGecko", "the fictional sample")
-    .replaceAll("not a the fictional sample verdict", "not a provider verdict");
+    .replaceAll("CoinGecko-reported", "reported")
+    .replaceAll("CoinGecko did not", "The example data did not")
+    .replaceAll("CoinGecko flagged", "The example data flagged")
+    .replaceAll("CoinGecko reports", "The example data reports")
+    .replaceAll("CoinGecko reported", "The example data reported")
+    .replaceAll("CoinGecko recorded", "The example data recorded")
+    .replaceAll("CoinGecko's", "The example data's")
+    .replaceAll("CoinGecko data", "example data")
+    .replaceAll("CoinGecko returned", "The example data returned")
+    .replaceAll("CoinGecko", "the example data")
+    .replaceAll("not a the example data verdict", "not a provider verdict");
 }
 
 function fictionalizeReport(report) {
@@ -1135,7 +1272,7 @@ function fictionalizeReport(report) {
     finding.title = replaceFictionalLanguage(finding.title);
     finding.summary = replaceFictionalLanguage(finding.summary);
     const technical = finding.technical || {};
-    technical.source = "Fictional sample evidence";
+    technical.source = "Simulated example data";
     technical.interpretation = replaceFictionalLanguage(technical.interpretation);
     technical.limitations = replaceFictionalLanguage(technical.limitations);
     technical.classificationBasis = replaceFictionalLanguage(technical.classificationBasis);
@@ -1143,16 +1280,25 @@ function fictionalizeReport(report) {
   };
   fictionalReport.lead.summary = replaceFictionalLanguage(fictionalReport.lead.summary);
   fictionalReport.lead.interpretation = replaceFictionalLanguage(fictionalReport.lead.interpretation);
+  fictionalReport.lead.why = (fictionalReport.lead.why || []).map(replaceFictionalLanguage);
+  fictionalReport.lead.moneyConsequence = replaceFictionalLanguage(fictionalReport.lead.moneyConsequence);
+  fictionalReport.lead.reassurance = (fictionalReport.lead.reassurance || []).map(replaceFictionalLanguage);
+  fictionalReport.lead.unanswered = (fictionalReport.lead.unanswered || []).map(replaceFictionalLanguage);
+  fictionalReport.lead.bottomLine = replaceFictionalLanguage(fictionalReport.lead.bottomLine);
+  fictionalReport.assessment = {
+    ...fictionalReport.assessment,
+    why: (fictionalReport.assessment && fictionalReport.assessment.why || []).map(replaceFictionalLanguage),
+    moneyConsequence: replaceFictionalLanguage(fictionalReport.assessment && fictionalReport.assessment.moneyConsequence),
+    reassurance: (fictionalReport.assessment && fictionalReport.assessment.reassurance || []).map(replaceFictionalLanguage),
+    unanswered: (fictionalReport.assessment && fictionalReport.assessment.unanswered || []).map(replaceFictionalLanguage),
+    bottomLine: replaceFictionalLanguage(fictionalReport.assessment && fictionalReport.assessment.bottomLine),
+  };
   fictionalReport.sections.forEach((section) => section.findings.forEach(transformFinding));
-  fictionalReport.limitations = [
-    "This fictional report uses invented values to demonstrate how BeforeYouBuy interprets evidence; it is not current market data.",
-    "The fictional top-wallet percentage demonstrates concentration. It does not identify who controls those wallets or what they will do.",
-    "This example does not verify liquidity locking, creator wallet history, or token impersonation.",
-    ...fictionalReport.limitations.filter((item) => !item.includes("CoinGecko data") && !item.startsWith("This report does not verify liquidity locking")),
-  ];
+  fictionalReport.nextSteps = [fictionalReport.lead.bottomLine];
+  fictionalReport.limitations = [];
   fictionalReport.source = {
     ...fictionalReport.source,
-    name: "Fictional sample evidence",
+    name: "Simulated example data",
   };
   return fictionalReport;
 }
@@ -1583,7 +1729,7 @@ async function createPdf(report) {
   const headlineBottom = y - headlineHeight;
   page.drawRectangle({ x: margin, y: headlineBottom, width: contentWidth, height: headlineHeight, color: colors.paper, borderColor: colors.line, borderWidth: 0.8 });
   page.drawRectangle({ x: margin, y: headlineBottom, width: 4, height: headlineHeight, color: colors.signal });
-  page.drawText("YOUR REPORT SUMMARY", { font: bold, size: 7.2, color: colors.green, x: margin + 18, y: headlineTop - 17 });
+  page.drawText("BOTTOM LINE", { font: bold, size: 7.2, color: colors.green, x: margin + 18, y: headlineTop - 17 });
   let headlineY = headlineTop - 34;
   for (const headlineLine of headlineLines) {
     page.drawText(headlineLine, { font: serifBold, size: 14, color: colors.ink, x: margin + 18, y: headlineY });
@@ -1632,20 +1778,22 @@ async function createPdf(report) {
 
   ensureSpace(100);
   rule();
-  sectionLabel("BEFORE YOU BUY");
-  for (const step of report.nextSteps || []) drawWrapped(`- ${step}`, { size: 8, color: colors.soft, maxWidth: contentWidth, lineHeight: 10.5, after: 2 });
+  sectionLabel("BOTTOM LINE");
+  drawWrapped((report.lead && report.lead.bottomLine) || (report.nextSteps || [])[0] || "Use the warnings above to decide whether this is a risk you are willing to take.", { size: 8, color: colors.soft, maxWidth: contentWidth, lineHeight: 10.5, after: 2 });
 
   ensureSpace(80);
   rule();
   sectionLabel("EVIDENCE BEHIND THE CHECKS");
-  drawWrapped("These values are the CoinGecko evidence behind the plain-English report. Estimated holding values use the captured token price; they are not promised sale proceeds. Missing values remain unknown.", { size: 7.8, color: colors.soft, maxWidth: contentWidth, lineHeight: 9.2, after: 5 });
+  drawWrapped(report.isFictional
+    ? "These simulated values show the evidence behind the plain-English report. Estimated holding values use the example token price. Missing values remain unknown."
+    : "These values are the CoinGecko evidence behind the plain-English report. Estimated holding values use the captured token price; they are not promised sale proceeds. Missing values remain unknown.", { size: 7.8, color: colors.soft, maxWidth: contentWidth, lineHeight: 9.2, after: 5 });
   for (const finding of findings) {
     const tech = finding.technical || {};
     ensureSpace(64);
     page.drawText(`${finding.technicalLabel || tech.check || finding.title}: ${tech.displayValue || "Not reported"}`, { font: bold, size: 8.6, color: colors.ink, x: margin, y });
     y -= 10;
     drawWrapped(`Technical check: ${tech.check || "Not reported"} | API field: ${tech.field || "Not reported"}`, { size: 6.6, color: colors.soft, maxWidth: contentWidth, lineHeight: 7.2 });
-    drawWrapped(`Source: ${tech.source || "CoinGecko"} | Freshness: ${tech.freshness || "Not reported"}`, { size: 6.6, color: colors.soft, maxWidth: contentWidth, lineHeight: 7.2 });
+    drawWrapped(`Source: ${tech.source || (report.isFictional ? "Simulated example data" : "CoinGecko")} | Freshness: ${tech.freshness || "Not reported"}`, { size: 6.6, color: colors.soft, maxWidth: contentWidth, lineHeight: 7.2 });
     drawWrapped(`Classification basis: ${tech.classificationBasis || "CoinGecko-reported evidence"}`, { size: 6.6, color: colors.soft, maxWidth: contentWidth, lineHeight: 7.2 });
     if (finding.concernLevel) drawWrapped(`Screening result: ${finding.concernLevel === "heightened" ? "Heightened concern" : "Concern"}`, { size: 6.6, color: colors.soft, maxWidth: contentWidth, lineHeight: 7.2 });
     if (tech.supporting && tech.supporting.length) drawWrapped(`Supporting data: ${tech.supporting.map((item) => `${item.label}: ${item.value}`).join("; ")}`, { size: 6.6, color: colors.soft, maxWidth: contentWidth, lineHeight: 7.2 });
@@ -1655,18 +1803,17 @@ async function createPdf(report) {
 
   ensureSpace(118);
   rule();
-  sectionLabel("LIMITATIONS AND NEXT STEP");
-  for (const limitation of report.limitations || []) drawWrapped(`- ${limitation}`, { size: 8, color: colors.soft, maxWidth: contentWidth, lineHeight: 10.5, after: 2 });
-  drawWrapped("These checks identify specific risks. They do not guarantee that a token is safe, profitable or sellable.", { font: bold, size: 8.2, maxWidth: contentWidth, lineHeight: 11, after: 7 });
+  sectionLabel("REPORT NOTE");
+  drawWrapped(report.disclaimer || "This report summarizes available token data at the time checked. It identifies warning signs but cannot guarantee safety, future value or successful sales.", { font: bold, size: 8.2, maxWidth: contentWidth, lineHeight: 11, after: 7 });
   const link = report.checkAgainUrl || "";
   const linkText = "Check this token again";
   const linkY = y;
   page.drawText(linkText, { font: bold, size: 8.2, color: colors.green, x: margin, y });
   addPdfLink(page, document, linkText, margin, linkY - 2, bold.widthOfTextAtSize(linkText, 8.2), 12, link);
   y -= 15;
-  const attribution = "Data source: CoinGecko";
+  const attribution = report.isFictional ? "Data source: Simulated example data" : "Data source: CoinGecko";
   page.drawText(attribution, { font: regular, size: 8, color: colors.soft, x: margin, y });
-  addPdfLink(page, document, attribution, margin, y - 2, regular.widthOfTextAtSize(attribution, 8), 12, COINGECKO_ATTRIBUTION);
+  addPdfLink(page, document, attribution, margin, y - 2, regular.widthOfTextAtSize(attribution, 8), 12, report.isFictional ? "" : COINGECKO_ATTRIBUTION);
 
   return document.save();
 }
@@ -1741,6 +1888,8 @@ module.exports._test = {
   createPdf,
   isValidSolanaAddress,
   getPoolTradingSummary,
+  formatReadableUsd,
+  formatReadableTokenQuantity,
   SCREENING_RULES,
   BLUEBERRY_ADDRESS,
 };

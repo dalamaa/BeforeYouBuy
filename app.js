@@ -33,7 +33,7 @@ const MASCOT_STATES = {
 const ERROR_COPY = {
   empty: "Paste the token address first so we know what to check.",
   invalid: "That doesn't look like a Solana token address. Ask the person recommending the token to send you its address again.",
-  not_found: "We couldn't find market or security data for this token. Without that information, we can't assess its risks. Confirm the token address and investigate it independently before spending money.",
+  not_found: "We couldn't find market or security data for this token. Without that information, don't risk money on it yet.",
   server_config: "The checker is temporarily unavailable because it isn't connected to CoinGecko. Please try again later.",
   rate_limit: "Too many checks are happening right now. Please try again in a moment.",
   temporary: "I couldn't complete the check right now. Please try again.",
@@ -169,18 +169,17 @@ function renderTechnicalEvidence(finding, report = null) {
       <span class="details-label details-hide">Hide details</span>
     </summary>
     <div class="evidence-content technical-evidence">
-      <div class="technical-value"><span>${fictional ? "Illustrative value" : "Actual CoinGecko value"}</span><strong>${escapeHtml(technical.displayValue || "Not reported")}</strong></div>
+      <div class="technical-value"><span>${fictional ? "Example value" : "Actual CoinGecko value"}</span><strong>${escapeHtml(technical.displayValue || "Not reported")}</strong></div>
       <dl class="technical-grid">
         <div><dt>Technical check</dt><dd>${escapeHtml(technical.check || "Not reported")}</dd></div>
         <div><dt>API field</dt><dd>${escapeHtml(technical.field || "Not reported")}</dd></div>
-        <div><dt>Data source</dt><dd>${escapeHtml(technical.source || (fictional ? "Fictional sample evidence" : "CoinGecko"))}</dd></div>
+        <div><dt>Data source</dt><dd>${escapeHtml(technical.source || (fictional ? "Simulated example data" : "CoinGecko"))}</dd></div>
         <div><dt>Freshness</dt><dd>${escapeHtml(technical.freshness || "Not reported")}</dd></div>
         <div><dt>Classification basis</dt><dd>${escapeHtml(technical.classificationBasis || "CoinGecko-reported evidence")}</dd></div>
       </dl>
       ${renderSupporting(technical.supporting)}
       <p><span>Interpretation</span>${escapeHtml(technical.interpretation || "Not reported")}</p>
       <p><span>Limitation</span>${escapeHtml(technical.limitations || "Not reported")}</p>
-      ${fictional ? `<p><span>Evidence label</span>Fictional sample evidence only. These values demonstrate the report logic and were not supplied by CoinGecko.</p>` : ""}
       ${docs}
     </div>
   </details>`;
@@ -251,18 +250,26 @@ function findingTopicIcon(id) {
 function getReportHeadline(report, findings) {
   const completed = findings.filter((finding) => finding.status !== "unknown").length;
   return {
-    label: "Your report summary",
+    label: report.lead?.label || "Bottom line",
     title: report.lead?.title || `${completed} of ${findings.length} checks complete.`,
-    summary: report.lead?.summary || "CoinGecko returned the available findings for this token.",
+    summary: report.lead?.summary || "The available data returned the findings shown below.",
   };
 }
 
 function renderReportHeadline(report, findings) {
   const headline = getReportHeadline(report, findings);
   return `<div class="report-headline">
-    <div class="report-headline-copy"><p class="report-headline-label">${escapeHtml(headline.label)}</p><h2>${escapeHtml(headline.title)}</h2><p class="report-headline-summary">${escapeHtml(headline.summary)}</p>${report.lead?.interpretation ? `<p class="report-headline-interpretation"><strong>What this means:</strong> ${escapeHtml(report.lead.interpretation)}</p>` : ""}</div>
+    <div class="report-headline-copy"><p class="report-headline-label">${escapeHtml(headline.label)}</p><h2>${escapeHtml(headline.title)}</h2><p class="report-headline-summary"><strong>Why:</strong> ${escapeHtml(headline.summary)}</p>${report.lead?.moneyConsequence || report.lead?.interpretation ? `<p class="report-headline-interpretation"><strong>What this means for your money:</strong> ${escapeHtml(report.lead.moneyConsequence || report.lead.interpretation)}</p>` : ""}</div>
     <div class="report-inspector" aria-hidden="true">${renderInspectorMascot()}</div>
   </div>`;
+}
+
+function renderFindingGroup(title, intro, findings, report) {
+  if (!findings.length) return "";
+  return `<section class="finding-group finding-group-${title.toLowerCase().replace(/[^a-z]+/g, "-")}" aria-labelledby="finding-group-${title.toLowerCase().replace(/[^a-z]+/g, "-")}">
+    <div class="finding-group-heading"><h3 id="finding-group-${title.toLowerCase().replace(/[^a-z]+/g, "-")}">${escapeHtml(title)}</h3><p>${escapeHtml(intro)}</p></div>
+    <div class="finding-card-grid">${findings.map((finding) => renderFinding(finding, report)).join("")}</div>
+  </section>`;
 }
 
 function renderFinding(finding, report = null) {
@@ -291,23 +298,24 @@ function renderReport(report) {
   const tokenName = report.token.name || "Unknown token";
   const tokenSymbol = report.token.symbol ? ` <span>${escapeHtml(report.token.symbol.toUpperCase())}</span>` : "";
   const avatar = escapeHtml(tokenName.slice(0, 1).toUpperCase());
-  const limitations = (report.limitations || []).map((item) => `<li>${escapeHtml(item)}</li>`).join("");
   const findings = flattenFindings(report);
+  const concerns = findings.filter((finding) => finding.status === "concern");
+  const reassuring = findings.filter((finding) => finding.status === "context" || finding.status === "clear");
+  const unanswered = findings.filter((finding) => finding.status === "unknown");
 
-  liveContent.innerHTML = `<div class="report-board live-report-board${fictional ? " fictional-report-board" : ""}" aria-label="${fictional ? "Fictional illustrative token risk report" : "Live token risk report"}">
-    ${fictional ? `<span class="sample-stamp" aria-hidden="true">SAMPLE</span>` : ""}
+  liveContent.innerHTML = `<div class="report-board live-report-board${fictional ? " fictional-report-board" : ""}" aria-label="${fictional ? "Example token risk report" : "Live token risk report"}">
     <div class="report-topline">
       <div class="token-identity">
         <div class="token-avatar" aria-hidden="true">${avatar}</div>
         <div>
-          <p class="report-label">${fictional ? "Fictional illustrative report" : "Live report"}</p>
+          <p class="report-label">${fictional ? "Example report" : "Live report"}</p>
           <h3>${escapeHtml(tokenName)}${tokenSymbol}</h3>
-          ${fictional ? `<p class="token-address">Fictional fixture · no live address</p>` : `<p class="token-address">${escapeHtml(report.token.address)}</p>`}
+          ${fictional ? `<p class="token-address">Simulated values · no live address</p>` : `<p class="token-address">${escapeHtml(report.token.address)}</p>`}
         </div>
       </div>
       <div class="report-meta">
-        <span class="sample-pill ${fictional ? "sample-pill-fictional" : "live-pill"}">${fictional ? "Fictional sample" : "CoinGecko data"}</span>
-        <span class="freshness">${fictional ? "Illustrative values" : `Checked ${escapeHtml(formatDate(report.checkedAt))}`}</span>
+        <span class="sample-pill ${fictional ? "sample-pill-fictional" : "live-pill"}">${fictional ? "Simulated data" : "CoinGecko data"}</span>
+        <span class="freshness">${fictional ? "Example values" : `Checked ${escapeHtml(formatDate(report.checkedAt))}`}</span>
       </div>
     </div>
 
@@ -317,20 +325,20 @@ function renderReport(report) {
 
     ${report.educationalNote ? `<aside class="report-education-note" role="note"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" /><path d="M12 10.2v5.1M12 7.7v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg><p><strong>Recognize the name or image?</strong> ${escapeHtml(report.educationalNote.replace("Recognize the name or image? ", ""))}</p></aside>` : ""}
 
-    <div class="report-findings"><div class="finding-card-grid">${findings.map((finding) => renderFinding(finding, report)).join("")}</div></div>
+    <div class="report-findings">
+      ${renderFindingGroup("Warnings", "These findings can directly affect your ability to sell or the value of what you buy.", concerns, report)}
+      ${renderFindingGroup("Reassuring signals and context", "These findings provide useful context, but they do not cancel a warning above.", reassuring, report)}
+      ${renderFindingGroup("Still unanswered", "Missing information is shown here instead of being treated as safe.", unanswered, report)}
+    </div>
 
     <div class="before-buy-section">
-      <h3>Before you buy</h3>
-      <ul>${(report.nextSteps || []).map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ul>
+      <h3>Bottom line</h3>
+      <p>${escapeHtml(report.lead?.bottomLine || (report.nextSteps || [])[0] || "Use the warnings above to decide whether this is a risk you are willing to take.")}</p>
     </div>
 
-    <div class="live-limitations">
-      <h3>Important limits of this report</h3>
-      <ul>${limitations}</ul>
-    </div>
     <div class="report-bottom">
-      <p class="report-disclaimer">These checks identify specific risks. They do not guarantee that a token is safe, profitable or sellable.</p>
-      ${fictional ? `<span class="source-link fictional-source-link">Fictional sample evidence · No live data</span>` : `<a class="source-link" href="${escapeHtml(report.source.attributionUrl)}" target="_blank" rel="noreferrer">Powered by CoinGecko</a>`}
+      <p class="report-disclaimer">${escapeHtml(report.disclaimer || "This report summarizes available token data at the time checked. It identifies warning signs but cannot guarantee safety, future value or successful sales.")}</p>
+      ${fictional ? `<span class="source-link fictional-source-link">Simulated example data · No live data</span>` : `<a class="source-link" href="${escapeHtml(report.source.attributionUrl)}" target="_blank" rel="noreferrer">Powered by CoinGecko</a>`}
     </div>
   </div>`;
 }
@@ -476,15 +484,15 @@ async function loadReport(address, { updateUrl = true, shouldScroll = true } = {
 
 async function loadSampleReport() {
   liveShell.hidden = false;
-  liveStatus.textContent = "Illustrative report generated from a fictional fixture.";
-  liveContent.innerHTML = `<div class="report-loading" role="status"><span class="loading-spinner" aria-hidden="true"></span><p>Preparing the illustrative report.</p></div>`;
+  liveStatus.textContent = "Example report generated from simulated data.";
+  liveContent.innerHTML = `<div class="report-loading" role="status"><span class="loading-spinner" aria-hidden="true"></span><p>Preparing the example report.</p></div>`;
   try {
     const response = await fetch(`${API_ENDPOINT}?sample=blueberry`, { headers: { Accept: "application/json" } });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok || !payload.report || !payload.report.isFictional) throw new Error("The illustrative report could not be loaded.");
+    if (!response.ok || !payload.report || !payload.report.isFictional) throw new Error("The example report could not be loaded.");
     activeReport = payload.report;
     renderReport(activeReport);
-    liveStatus.textContent = "Fictional illustrative report";
+    liveStatus.textContent = "Example report loaded from simulated data.";
   } catch (sampleError) {
     activeReport = null;
     showReportError(sampleError.message, { shouldScroll: false });
