@@ -15,6 +15,15 @@ const EDUCATIONAL_CONTEXT_NOTES = Object.freeze({
   "zSeMJ35cs64gxDJ8L1BUUYxqMyVUWQcsDtnFmPWpump": "Recognize the name or image? That alone does not establish who created or endorses this token. Verify whether an official token exists and confirm its exact address through trusted official sources before spending money.",
   "4KQQryJ97msTZFAhJSeYACLH8RmgAjQuLpN2NZTRpump": "Recognize the name or image? That alone does not establish who created or endorses this token. Verify whether an official token exists and confirm its exact address through trusted official sources before spending money.",
 });
+// These are conservative consumer-screening heuristics, not fraud predictors
+// or universal liquidity standards. They are kept together so the policy is
+// auditable and can be revalidated without token-specific exceptions.
+const SCREENING_RULES = Object.freeze({
+  reportedReserveConcernUsd: 100,
+  holderCountConcern: 10,
+  topTenConcentrationConcernPct: 90,
+  developerHoldingConcernPct: 10,
+});
 const REQUEST_TIMEOUT_MS = 10_000;
 const CACHE_TTL_MS = 30_000;
 const RATE_WINDOW_MS = 60_000;
@@ -70,13 +79,14 @@ function formatReadableUsd(value) {
   if (absolute >= 1_000_000_000) return `$${(amount / 1_000_000_000).toFixed(2)} billion`;
   if (absolute >= 1_000_000) return `$${(amount / 1_000_000).toFixed(2)} million`;
   if (absolute >= 1_000) return `$${(amount / 1_000).toFixed(2)} thousand`;
+  if (absolute > 0 && absolute < 0.01) return formatExactUsd(amount);
   return `$${amount.toFixed(2)}`;
 }
 
 function formatExactUsd(value) {
   const amount = numberValue(value);
   if (amount === null) return "Not reported";
-  return `$${new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format(amount)}`;
+  return `$${new Intl.NumberFormat("en-US", { maximumSignificantDigits: 12 }).format(amount)}`;
 }
 
 function formatNumber(value) {
@@ -455,6 +465,35 @@ function getPoolTradingSummary(pools, tokenAddress) {
   };
 }
 
+function buildReportTitle({ findings }) {
+  const byId = (id) => findings.find((finding) => finding.id === id);
+  const concerns = findings.filter((finding) => finding.status === "concern");
+  const reserve = byId("pool-reserves");
+  const holder = byId("holder-concentration");
+  const developer = byId("developer-holdings");
+  const mint = byId("mint-authority");
+  const freeze = byId("freeze-authority");
+  const restrictions = byId("selling-restrictions");
+  const parts = [];
+
+  if (reserve && reserve.status === "concern") parts.push(`${formatReadableUsd(reserve.technical.value)} in reported reserves`);
+  if (holder && holder.status === "concern") parts.push(`${holder.result} of supply in the top 10 wallet groups`);
+  if (developer && developer.status === "concern") parts.push(`${developer.result} held by an identified developer-linked address`);
+  if (restrictions && restrictions.status === "concern") parts.push("CoinGecko reports a possible selling restriction");
+  if (mint && mint.status === "concern" && freeze && freeze.status === "concern") return "The issuer can create more tokens and freeze token accounts.";
+  if (mint && mint.status === "concern") parts.push("the issuer can create more tokens");
+  if (freeze && freeze.status === "concern") parts.push("the issuer can freeze token accounts");
+  if (parts.length) {
+    const title = parts.slice(0, 2).join("; ");
+    return `${title.charAt(0).toUpperCase()}${title.slice(1)}.`;
+  }
+
+  const unknownCount = findings.filter((finding) => finding.status === "unknown").length;
+  if (unknownCount) return "No concerns identified by completed checks; important risks remain unverified.";
+  if (!concerns.length) return "No concerns identified by the completed checks.";
+  return "The completed checks identified a concern.";
+}
+
 function buildReportSummary({ tokenName, tokenSymbol, findings }) {
   const tokenLabel = tokenSymbol ? String(tokenSymbol).toUpperCase() : tokenName;
   const byId = (id) => findings.find((finding) => finding.id === id);
@@ -471,6 +510,8 @@ function buildReportSummary({ tokenName, tokenSymbol, findings }) {
     if (finding.id === "freeze-authority") sentences.push("An active freeze authority could stop you from moving or selling these tokens.");
     else if (finding.id === "mint-authority") sentences.push("An active mint authority could create more tokens and reduce each token's share.");
     else if (finding.id === "selling-restrictions") sentences.push("CoinGecko flagged a possible selling restriction. A sale could fail.");
+    else if (finding.id === "pool-reserves") sentences.push(finding.summary);
+    else if (finding.id === "holder-concentration") sentences.push(finding.summary);
     else if (finding.id === "developer-holdings") sentences.push(finding.summary);
   });
 
@@ -496,7 +537,7 @@ function buildReportSummary({ tokenName, tokenSymbol, findings }) {
 function buildReportInterpretation({ findings }) {
   const byId = (id) => findings.find((finding) => finding.id === id);
   const statements = [];
-  const riskOrder = ["freeze-authority", "mint-authority", "selling-restrictions", "developer-holdings"];
+  const riskOrder = ["freeze-authority", "mint-authority", "selling-restrictions", "pool-reserves", "holder-concentration", "developer-holdings"];
 
   riskOrder.forEach((id) => {
     const finding = byId(id);
@@ -689,7 +730,11 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           }),
         });
 
-  const concentrationFinding = numberValue(topTen) === null
+  const topTenNumber = numberValue(topTen);
+  const holderCountNumber = numberValue(holderCount);
+  const concentrationConcern = topTenNumber !== null && topTenNumber >= SCREENING_RULES.topTenConcentrationConcernPct;
+  const holderBaseConcern = holderCountNumber !== null && holderCountNumber <= SCREENING_RULES.holderCountConcern;
+  const concentrationFinding = topTenNumber === null
     ? unknownFinding({
         id: "holder-concentration",
         title: "We could not see how much of the supply is held by the top 10 wallets.",
@@ -704,19 +749,27 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
       })
     : makeFinding({
         id: "holder-concentration",
-        status: "context",
-        title: `The top 10 wallets hold about ${formatPercent(topTen)} of the supply.`,
-        summary: holderMarked
-          ? `The 10 largest wallet groups hold ${markedHoldingSentence(holderMarked)}. A large sale could push the price down.`
-          : "CoinGecko did not report enough supply or price data to estimate the top-10 group's token quantity and marked value.",
+        status: concentrationConcern || holderBaseConcern ? "concern" : "context",
+        title: holderBaseConcern && concentrationConcern
+          ? `Only ${formatNumber(holderCount)} holders are reported, and the top 10 hold ${formatPercent(topTen)} of the supply.`
+          : holderBaseConcern
+            ? `Only ${formatNumber(holderCount)} holders are reported.`
+            : `The top 10 wallets hold about ${formatPercent(topTen)} of the supply.`,
+        summary: holderBaseConcern && concentrationConcern
+          ? `CoinGecko reports only ${formatNumber(holderCount)} holders, with the 10 largest wallet groups holding ${formatPercent(topTen)} of the supply. That is a small reported holder base and concentrated ownership; it does not identify separate people or intent.`
+          : holderBaseConcern
+            ? `CoinGecko reports only ${formatNumber(holderCount)} holders. That is limited evidence of broad ownership; the count does not identify separate people or common control.`
+            : holderMarked
+              ? `The 10 largest wallet groups hold ${markedHoldingSentence(holderMarked)}. A large sale could push the price down.`
+              : "CoinGecko did not report enough supply or price data to estimate the top-10 group's token quantity and marked value.",
         technical: makeTechnical({
           check: "Top-10 holder concentration",
           value: topTen,
           field: "data.attributes.holders.distribution_percentage.top_10",
           source: sourceInfo,
           freshness: infoFreshness,
-          interpretation: "CoinGecko reports the percentage of supply held by the ten largest wallet groups it counted.",
-          limitations: "The top-10 figure can include exchanges, liquidity pools, burn addresses, or other grouped wallets. It shows concentration, not intent.",
+          interpretation: `CoinGecko reports the percentage of supply held by the ten largest wallet groups it counted. This release uses ${SCREENING_RULES.topTenConcentrationConcernPct}% top-10 concentration or ${SCREENING_RULES.holderCountConcern} or fewer reported holders as a conservative screening indicator, not proof of common control or fraud.`,
+          limitations: "The top-10 figure can include exchanges, liquidity pools, burn addresses, or other grouped wallets. It shows concentration, not intent. A small reported holder count also does not prove that the wallets belong to separate people.",
           docsUrl: COINGECKO_INFO_DOCS,
           supporting: [
             { label: "Holder count", value: formatNumber(holderCount) },
@@ -745,47 +798,36 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
         value: hasValue(developerHolding) ? developerHolding : null,
         supporting: [{ label: "Developer address", value: developerAddress ? shortAddress(developerAddress) : "Not reported" }],
       })
-    : developerNumber > 0
-      ? makeFinding({
+    : makeFinding({
           id: "developer-holdings",
-          status: "concern",
-          title: `A known developer-linked address holds about ${formatPercent(developerNumber)} of the supply.`,
-          summary: developerMarked
-            ? `The identified address holds ${markedHoldingSentence(developerMarked)}. A sale could push the price down.`
-            : "CoinGecko reported a percentage for the identified developer-linked address, but not enough supply or price data to estimate its quantity and marked value.",
+          status: developerNumber >= SCREENING_RULES.developerHoldingConcernPct
+            ? "concern"
+            : developerNumber > 0
+              ? "context"
+              : "clear",
+          title: developerNumber >= SCREENING_RULES.developerHoldingConcernPct
+            ? `A known developer-linked address holds about ${formatPercent(developerNumber)} of the supply.`
+            : developerNumber > 0
+              ? `CoinGecko reports ${formatPercent(developerNumber)} held by its known developer-linked address.`
+              : "CoinGecko reports 0% held by its known developer-linked address.",
+          summary: developerNumber >= SCREENING_RULES.developerHoldingConcernPct
+            ? developerMarked
+              ? `The identified address holds ${markedHoldingSentence(developerMarked)}. A sale could push the price down.`
+              : "CoinGecko reported a percentage for the identified developer-linked address, but not enough supply or price data to estimate its quantity and marked value."
+            : developerNumber > 0
+              ? developerMarked
+                ? `The identified address holds ${markedHoldingSentence(developerMarked)}. This is below the ${SCREENING_RULES.developerHoldingConcernPct}% screening level, but other wallets or developer connections may not be included.`
+                : `CoinGecko reported ${formatPercent(developerNumber)} for the identified developer-linked address, but not enough supply or price data to estimate its quantity and marked value.`
+              : developerMarked
+                ? `The identified address holds ${markedHoldingSentence(developerMarked)}. Other wallets or developer connections may not be included.`
+                : "The identified developer-linked address reports 0%, but not enough supply or price data to estimate quantity and marked value. Other wallets or developer connections may not be included.",
           technical: makeTechnical({
             check: "Developer-linked holdings",
             value: developerHolding,
             field: "data.attributes.developer_holding_percentage",
             source: sourceInfo,
             freshness: infoFreshness,
-            interpretation: "CoinGecko reports the percentage held by the developer-linked address it identified.",
-            limitations: "This is only about the developer address CoinGecko identifies. It cannot identify every wallet controlled by a team or connected person.",
-            docsUrl: COINGECKO_INFO_DOCS,
-            supporting: [
-              { label: "Developer address", value: developerAddress ? shortAddress(developerAddress) : "Not reported" },
-              { label: "Supply denominator", value: supplyDenominator ? `${formatExactTokenQuantity(supplyDenominator.value)} tokens (${supplyDenominator.field})` : "Not reported" },
-              { label: "Current token price", value: formatExactUsd(tokenPrice) },
-              { label: "Estimated token quantity", value: developerMarked ? formatExactTokenQuantity(developerMarked.tokenQuantity) : "Not available" },
-              { label: "Estimated marked value", value: developerMarked && developerMarked.markedValueUsd !== null ? formatExactUsd(developerMarked.markedValueUsd) : "Not available" },
-            ],
-          }),
-          resultDetail: markedHoldingDetail(developerMarked),
-        })
-      : makeFinding({
-          id: "developer-holdings",
-          status: "clear",
-          title: "CoinGecko reports 0% held by its known developer-linked address.",
-          summary: developerMarked
-            ? `The identified address holds ${markedHoldingSentence(developerMarked)}. Other wallets or developer connections may not be included.`
-            : "The identified developer-linked address reports 0%, but not enough supply or price data to estimate quantity and marked value. Other wallets or developer connections may not be included.",
-          technical: makeTechnical({
-            check: "Developer-linked holdings",
-            value: developerHolding,
-            field: "data.attributes.developer_holding_percentage",
-            source: sourceInfo,
-            freshness: infoFreshness,
-            interpretation: "CoinGecko reports no holdings for the developer-linked address it identified.",
+            interpretation: `CoinGecko reports the percentage held by the developer-linked address it identified. This release uses ${SCREENING_RULES.developerHoldingConcernPct}% as a conservative screening indicator, not proof of intent or fraud.`,
             limitations: "This is only about the developer address CoinGecko identifies. It cannot identify every wallet controlled by a team or connected person.",
             docsUrl: COINGECKO_INFO_DOCS,
             supporting: [
@@ -799,6 +841,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           resultDetail: markedHoldingDetail(developerMarked),
         });
 
+  const reserveConcern = reportedReserve !== null && reportedReserve < SCREENING_RULES.reportedReserveConcernUsd;
   const reserveFinding = reportedReserve === null
     ? unknownFinding({
         id: "pool-reserves",
@@ -814,17 +857,21 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
       })
     : makeFinding({
         id: "pool-reserves",
-        status: "context",
-        title: `${reserveLabel}: ${formatUsd(reportedReserve)}.`,
-        summary: `Trading reserves total ${formatReadableUsd(reportedReserve)} across ${formatNumber(poolSummary.poolCount)} returned pool${poolSummary.poolCount === 1 ? "" : "s"}. The displayed price may not be available for a sale.`,
+        status: reserveConcern ? "concern" : "context",
+        title: reserveConcern
+          ? `Only ${formatReadableUsd(reportedReserve)} in reported trading reserves.`
+          : `${reserveLabel}: ${formatUsd(reportedReserve)}.`,
+        summary: reserveConcern
+          ? `CoinGecko reports ${formatReadableUsd(reportedReserve)} in token-side reserves across ${formatNumber(poolSummary.poolCount)} returned pool${poolSummary.poolCount === 1 ? "" : "s"}. That is below the $${SCREENING_RULES.reportedReserveConcernUsd} consumer screening level, so even a modest sale may move the price; an actual quote is still needed.`
+          : `Trading reserves total ${formatReadableUsd(reportedReserve)} across ${formatNumber(poolSummary.poolCount)} returned pool${poolSummary.poolCount === 1 ? "" : "s"}. The displayed price may not be available for a sale.`,
         technical: makeTechnical({
           check: "Reported trading pool reserves",
           value: reportedReserve,
           field: reserveField,
           source: sourceData,
           freshness: dataFreshness,
-          interpretation: `CoinGecko reports ${formatUsd(reportedReserve)} in ${tokenReserve !== null ? "total token reserves" : "the largest returned pool"}.`,
-          limitations: "A reserve value is a snapshot, not a promise that you can sell at that price. It may describe only the largest pool returned.",
+          interpretation: `CoinGecko reports ${formatUsd(reportedReserve)} in ${tokenReserve !== null ? "total token-side reserves" : "the largest returned pool"}. This release uses a reported reserve below $${SCREENING_RULES.reportedReserveConcernUsd} as a conservative consumer-screening indicator, not a universal liquidity, fraud or sellability standard.`,
+          limitations: "A reserve value is a snapshot, not a promise that you can sell at that price. It may describe only the largest pool returned and is not cash available for withdrawal or guaranteed sale proceeds.",
           docsUrl: COINGECKO_DATA_DOCS,
           supporting: [
             { label: "Returned pools", value: formatNumber(poolSummary.poolCount) },
@@ -958,11 +1005,10 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     summary[finding.status] = (summary[finding.status] || 0) + 1;
     return summary;
   }, { concern: 0, clear: 0, context: 0, unknown: 0 });
-  const completed = allFindings.filter((finding) => finding.status !== "unknown").length;
   const lead = {
     status: concerns.length ? "concern" : unknowns.length ? "unknown" : "context",
     label: "Your report summary",
-    title: `${completed} of ${allFindings.length} checks complete.`,
+    title: buildReportTitle({ findings: allFindings }),
     summary: buildReportSummary({ tokenName, tokenSymbol, findings: allFindings }),
     interpretation: buildReportInterpretation({ findings: allFindings }),
   };
@@ -977,7 +1023,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     "A top-wallet percentage can include exchanges, pools, burn addresses, or grouped wallets; it does not identify intent.",
     "Pool reserves and recorded sells describe recent market data, not a guarantee that your future sale will execute at a fair price.",
     "This report does not verify liquidity locking, creator wallet history, or token impersonation.",
-    "Numeric concentration, reserve, and selling-activity values are shown as context; this report does not apply universal risk thresholds.",
+    `This report uses conservative screening indicators: reported reserves below $${SCREENING_RULES.reportedReserveConcernUsd}, ${SCREENING_RULES.holderCountConcern} or fewer reported holders, top-10 concentration at or above ${SCREENING_RULES.topTenConcentrationConcernPct}%, and developer-linked holdings at or above ${SCREENING_RULES.developerHoldingConcernPct}%. These are not universal financial standards, fraud predictors, safety scores or proof of common control.`,
   ];
   if (endpointStatus.info !== "ok" || endpointStatus.data !== "ok") {
     limitations.unshift("One CoinGecko endpoint was unavailable, so some findings are partial or unknown.");
@@ -1572,4 +1618,5 @@ module.exports._test = {
   createPdf,
   isValidSolanaAddress,
   getPoolTradingSummary,
+  SCREENING_RULES,
 };

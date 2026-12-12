@@ -56,6 +56,10 @@ The report is organized around three consumer questions:
 
 Every finding leads with the possible financial consequence. The collapsed `More details` panel includes the actual value, API field, source, freshness, supporting data, interpretation, limitation, and a CoinGecko documentation link. Missing and null data remains unknown. The app does not create an overall safety score, scam verdict, liquidity-lock claim, or guaranteed-sellability claim.
 
+### Screening indicators
+
+The interpretation layer uses one centralized set of conservative screening indicators: reported token-side reserves below `$100`, 10 or fewer reported holders, top-10 concentration at or above `90%`, and developer-linked holdings at or above `10%`. These are consumer-oriented review cutoffs anchored to the application's $10/$100 decision context; they are not externally validated fraud standards, universal liquidity standards, safety guarantees, or evidence of common wallet control. A triggered indicator is a reason to investigate the specific evidence, not an accusation.
+
 ## Sharing and PDF export
 
 After a live check, the report offers:

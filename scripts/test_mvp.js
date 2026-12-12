@@ -136,7 +136,7 @@ async function main() {
     assert.equal(finding(livePayload.report, "sudden-price-loss", "developer-holdings").resultDetail, "125.0 thousand tokens · $62.50 thousand marked");
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").resultDetail, "8 buys · 3 seller counts · $777.00 volume");
     assert.equal(livePayload.report.lead.label, "Your report summary");
-    assert.equal(livePayload.report.lead.title, "6 of 7 checks complete.");
+    assert.equal(livePayload.report.lead.title, "12.50% reported held by an identified developer-linked address; the issuer can create more tokens.");
     assert.match(livePayload.report.lead.summary, /6 sales/);
     assert.match(livePayload.report.lead.interpretation, /active mint authority/);
     assert.ok(livePayload.report.nextSteps.some((step) => step.includes("create additional tokens")));
@@ -222,6 +222,28 @@ async function main() {
     });
     assert.equal(finding(noPrice, "sudden-price-loss", "holder-concentration").resultDetail, "approximately 615.0 thousand tokens · marked value unavailable");
     assert.equal(finding(noPrice, "sudden-price-loss", "developer-holdings").resultDetail, "125.0 thousand tokens · marked value unavailable");
+
+    const smallMarket = handler._test.makeReport({
+      address: ADDRESS,
+      info: { status: "ok", payload: makeInfo(ADDRESS, { holders: { count: 2, distribution_percentage: { top_10: "100" } }, developer_holding_percentage: "4.96" }) },
+      data: { status: "ok", payload: makeData(ADDRESS, { total_reserve_in_usd: "0.93", price_usd: "0.0000000005211237312" }) },
+      checkedAt: "2026-12-12T00:00:00Z",
+      checkAgainUrl: "https://example.com/?address=test",
+    });
+    assert.equal(finding(smallMarket, "getting-money-back", "pool-reserves").status, "concern");
+    assert.equal(finding(smallMarket, "sudden-price-loss", "holder-concentration").status, "concern");
+    assert.equal(finding(smallMarket, "sudden-price-loss", "developer-holdings").status, "context");
+    assert.notEqual(finding(smallMarket, "sudden-price-loss", "holder-concentration").technical.supporting.find((item) => item.label === "Current token price").value, "$0");
+    assert.match(smallMarket.lead.title, /reported reserves|supply in the top 10/);
+
+    const tinyReserve = handler._test.makeReport({
+      address: ADDRESS,
+      info: { status: "ok", payload: makeInfo(ADDRESS) },
+      data: { status: "ok", payload: makeData(ADDRESS, { total_reserve_in_usd: "0.0000001" }) },
+      checkedAt: "2026-12-12T00:00:00Z",
+      checkAgainUrl: "https://example.com/?address=test",
+    });
+    assert.equal(finding(tinyReserve, "getting-money-back", "pool-reserves").result, "$0.0000001");
 
     const activeAuthorities = handler._test.makeReport({
       address: ADDRESS,
