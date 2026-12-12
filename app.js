@@ -8,11 +8,10 @@ const reportTitle = document.querySelector("#report-title");
 const liveShell = document.querySelector("#live-report-shell");
 const liveContent = document.querySelector("#live-report-content");
 const liveStatus = document.querySelector("#live-report-status");
-const exampleReport = document.querySelector("#example-report");
+const reportActions = document.querySelector(".report-actions");
 const nativeShareButton = document.querySelector("#native-share-button");
 const copyReportButton = document.querySelector("#copy-report-link");
 const downloadPdfButton = document.querySelector("#download-pdf-button");
-const exampleShareButton = document.querySelector("#example-share-button");
 const exampleTokenButton = document.querySelector("#try-example-button");
 const inspectorMascot = document.querySelector(".inspector-mascot");
 const mascotStatus = document.querySelector("#mascot-status");
@@ -21,6 +20,7 @@ const API_ENDPOINT = "/api/check-token";
 const SOLANA_ADDRESS_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const EXAMPLE_TOKEN_ADDRESS = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
 let activeReport = null;
+let isChecking = false;
 let toastTimer;
 
 const MASCOT_STATES = {
@@ -30,10 +30,21 @@ const MASCOT_STATES = {
 };
 
 const ERROR_COPY = {
+  empty: "Paste the token address first so we know what to check.",
   invalid: "That doesn't look like a Solana token address. Ask the person recommending the token to send you its address again.",
   not_found: "I couldn't find enough information about this token to check its risks. That doesn't mean it's safe.",
+  server_config: "The checker is temporarily unavailable because it isn't connected to CoinGecko. Please try again later.",
   rate_limit: "Too many checks are happening right now. Please try again in a moment.",
   temporary: "I couldn't complete the check right now. Please try again.",
+};
+
+const ERROR_HEADINGS = {
+  empty: "Enter a token address to begin.",
+  invalid: "Check the token address and try again.",
+  not_found: "We couldn't find this token.",
+  server_config: "The live checker is temporarily unavailable.",
+  rate_limit: "Checks are busy right now.",
+  temporary: "This check couldn't be completed.",
 };
 
 function escapeHtml(value) {
@@ -66,11 +77,17 @@ function setMascotState(state) {
 }
 
 function requestErrorMessage(response, payload) {
+  const code = requestErrorCode(response, payload);
+  return ERROR_COPY[code] || ERROR_COPY.temporary;
+}
+
+function requestErrorCode(response, payload) {
   const code = payload && payload.error ? payload.error.code : "";
-  if (code === "invalid") return ERROR_COPY.invalid;
-  if (code === "not_found" || response.status === 404) return ERROR_COPY.not_found;
-  if (code === "rate_limit" || response.status === 429) return ERROR_COPY.rate_limit;
-  return ERROR_COPY.temporary;
+  if (code) return code;
+  if (response.status === 404) return "not_found";
+  if (response.status === 429) return "rate_limit";
+  if (response.status === 401 || response.status === 403 || response.status === 503) return "server_config";
+  return "temporary";
 }
 
 function setLoading(isLoading) {
@@ -78,6 +95,7 @@ function setLoading(isLoading) {
   button.disabled = isLoading;
   exampleTokenButton.disabled = isLoading;
   if (isLoading) {
+    reportActions.hidden = true;
     button.setAttribute("aria-disabled", "true");
     button.querySelector(".button-label").textContent = "Checking CoinGecko";
   } else {
@@ -88,7 +106,22 @@ function setLoading(isLoading) {
 
 function scrollToReport() {
   const scrollBehavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-  reportSection.scrollIntoView({ behavior: scrollBehavior, block: "start" });
+  const target = liveShell && !liveShell.hidden ? liveShell : reportSection;
+  target.scrollIntoView({ behavior: scrollBehavior, block: "start" });
+}
+
+function clearReportState({ clearUrl = false } = {}) {
+  activeReport = null;
+  liveShell.hidden = true;
+  liveContent.innerHTML = "";
+  liveStatus.textContent = "";
+  reportTitle.textContent = "What could happen to my money?";
+  reportActions.hidden = true;
+  if (clearUrl) {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("address");
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`);
+  }
 }
 
 function getShareUrl(address) {
@@ -212,11 +245,12 @@ function renderReport(report) {
   </div>`;
 }
 
-function showReportError(message) {
+function showReportError(message, { code = "temporary", shouldScroll = true } = {}) {
   liveShell.hidden = false;
-  liveStatus.textContent = "The live report is not available yet.";
-  liveContent.innerHTML = `<div class="report-error" role="alert"><div class="risk-mark unknown-mark" aria-hidden="true">${riskIcon("unknown")}</div><div><h3>We could not complete this check.</h3><p>${escapeHtml(message)}</p><p class="report-error-note">The example report below is illustrative only; it is not an assessment of your address.</p></div></div>`;
-  exampleReport.hidden = false;
+  reportActions.hidden = true;
+  liveStatus.textContent = "Live check result";
+  liveContent.innerHTML = `<div class="report-error" role="alert"><div class="risk-mark unknown-mark" aria-hidden="true">${riskIcon("unknown")}</div><div><h3>${escapeHtml(ERROR_HEADINGS[code] || ERROR_HEADINGS.temporary)}</h3><p>${escapeHtml(message)}</p></div></div>`;
+  if (shouldScroll) scrollToReport();
 }
 
 async function copyText(value) {
@@ -293,45 +327,59 @@ async function downloadActivePdf() {
 }
 
 async function loadReport(address, { updateUrl = true, shouldScroll = true } = {}) {
+  if (isChecking) return;
   const cleaned = address.trim();
+  clearReportState({ clearUrl: updateUrl });
   if (!cleaned) {
     setMascotState("idle");
-    setError("Paste the token address first so we know what to check.");
-    input.focus();
+    setError(ERROR_COPY.empty);
+    showReportError(ERROR_COPY.empty, { code: "empty", shouldScroll: false });
+    input.focus({ preventScroll: true });
     return;
   }
   if (!SOLANA_ADDRESS_PATTERN.test(cleaned)) {
     setMascotState("idle");
     setError(ERROR_COPY.invalid);
-    input.focus();
+    showReportError(ERROR_COPY.invalid, { code: "invalid" });
+    input.focus({ preventScroll: true });
     return;
   }
 
+  isChecking = true;
   setError("");
   setLoading(true);
   setMascotState("checking");
   liveShell.hidden = false;
-  exampleReport.hidden = true;
   liveStatus.textContent = "Checking the latest available CoinGecko data...";
   liveContent.innerHTML = `<div class="report-loading" role="status"><span class="loading-spinner" aria-hidden="true"></span><p>Looking for the evidence behind your report.</p></div>`;
-  if (shouldScroll) scrollToReport();
+  if (updateUrl) window.history.pushState({}, "", getShareUrl(cleaned));
 
   try {
     const response = await fetch(`${API_ENDPOINT}?address=${encodeURIComponent(cleaned)}`, { headers: { Accept: "application/json" } });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(requestErrorMessage(response, payload));
+    if (!response.ok) {
+      const requestError = new Error(requestErrorMessage(response, payload));
+      requestError.code = requestErrorCode(response, payload);
+      throw requestError;
+    }
+    if (!payload.report || !payload.report.token) {
+      const requestError = new Error(ERROR_COPY.temporary);
+      requestError.code = "temporary";
+      throw requestError;
+    }
     activeReport = payload.report;
     renderReport(activeReport);
     setMascotState("ready");
     reportTitle.textContent = "Your report: what could happen to my money?";
     liveStatus.textContent = `Latest report checked ${formatDate(activeReport.checkedAt)}.`;
-    if (updateUrl) window.history.pushState({}, "", getShareUrl(cleaned));
+    reportActions.hidden = false;
     if (shouldScroll) scrollToReport();
   } catch (requestError) {
     activeReport = null;
     setMascotState("idle");
-    showReportError(requestError.message || "We could not complete this check.");
+    showReportError(requestError.message || ERROR_COPY.temporary, { code: requestError.code || "temporary", shouldScroll });
   } finally {
+    isChecking = false;
     setLoading(false);
   }
 }
@@ -353,15 +401,6 @@ exampleTokenButton.addEventListener("click", () => {
 nativeShareButton.addEventListener("click", shareActiveReport);
 copyReportButton.addEventListener("click", copyActiveReportLink);
 downloadPdfButton.addEventListener("click", downloadActivePdf);
-
-exampleShareButton.addEventListener("click", async () => {
-  try {
-    await copyText(`${window.location.href.split("#")[0]}#report-preview`);
-    showToast("Example section link copied. A live report link appears after a check.");
-  } catch {
-    showToast("A live report link appears after you check a token.");
-  }
-});
 
 window.addEventListener("popstate", () => {
   const address = new URL(window.location.href).searchParams.get("address");

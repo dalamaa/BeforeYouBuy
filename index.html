@@ -21,7 +21,7 @@
 
         <nav class="main-nav" aria-label="Primary">
           <a href="#how-it-works">How it works</a>
-          <a href="#report-preview">What you’ll see</a>
+          <a href="sample-report.html">What you’ll see</a>
         </nav>
 
         <a class="header-action" href="#check-form">Check a token</a>
@@ -197,7 +197,7 @@
                 <p class="report-label">Live CoinGecko report</p>
                 <p class="live-report-status" id="live-report-status" role="status" aria-live="polite"></p>
               </div>
-              <div class="report-actions" aria-label="Report actions">
+              <div class="report-actions" aria-label="Report actions" hidden>
                 <button class="share-button" type="button" id="native-share-button">
                   <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
                     <path d="M13.6 6.4 16 4m0 0-2.4-.1M16 4l.1 2.4M16 4l-6.2 6.2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" />
@@ -216,105 +216,6 @@
             <div id="live-report-content" aria-live="polite"></div>
           </div>
 
-          <div class="report-board example-report sample-report-board" id="example-report" aria-label="Example token risk report">
-            <span class="sample-stamp" aria-hidden="true">SAMPLE</span>
-            <div class="report-topline">
-              <div class="token-identity">
-                <div class="token-avatar" aria-hidden="true">B</div>
-                <div>
-                  <p class="report-label">Illustrative report</p>
-                  <h3>Blueberry Token <span>BBY</span></h3>
-                </div>
-              </div>
-              <div class="report-meta">
-                <span class="sample-pill">Sample data</span>
-                <span class="freshness">Checked just now</span>
-              </div>
-            </div>
-
-            <div class="report-note">
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" />
-                <path d="M12 10.2v5.1M12 7.7v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-              </svg>
-              <p>This is an example of how we explain findings. A live check will use current CoinGecko data for the address you enter.</p>
-            </div>
-
-            <div class="report-lead">
-              <div class="risk-mark attention" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="M12 3.5 21 20H3l9-16.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-                  <path d="M12 9v4.5M12 17.1v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-                </svg>
-              </div>
-              <div>
-                <p class="finding-type">Worth paying attention to</p>
-                <h3>This token may be hard to sell without losing money.</h3>
-                <p class="finding-summary">There may not be enough regular buying and selling activity to support a fair price when you need to exit.</p>
-              </div>
-            </div>
-
-            <div class="finding-list">
-              <article class="finding-row">
-                <div class="finding-status concern" aria-label="Potential concern"></div>
-                <div class="finding-copy">
-                  <h4>A few wallets could move the price quickly.</h4>
-                  <p>When a small number of wallets hold most of the tokens, one large sale could push the price down.</p>
-                  <details class="evidence-details">
-                    <summary>See the evidence</summary>
-                    <div class="evidence-content">
-                      <span>What we found</span>
-                      <strong>Top 10 wallets hold about 78% of the supply.</strong>
-                      <small>This shows concentration, not intent. It does not prove anyone will sell.</small>
-                    </div>
-                  </details>
-                </div>
-              </article>
-
-              <article class="finding-row">
-                <div class="finding-status clear" aria-label="No sign of this particular concern"></div>
-                <div class="finding-copy">
-                  <h4>No sign that more tokens can be created.</h4>
-                  <p>Based on the available information, the person who made this token cannot add new tokens through the mint.</p>
-                  <details class="evidence-details">
-                    <summary>See the evidence</summary>
-                    <div class="evidence-content">
-                      <span>What we found</span>
-                      <strong>Mint authority is disabled.</strong>
-                      <small>This only answers one question. It does not mean the token is safe.</small>
-                    </div>
-                  </details>
-                </div>
-              </article>
-
-              <article class="finding-row">
-                <div class="finding-status unknown" aria-label="Not enough information"></div>
-                <div class="finding-copy">
-                  <h4>We don’t have enough information about freezing.</h4>
-                  <p>We could not confirm whether someone can stop transfers. Missing information is not proof that this risk is absent.</p>
-                  <details class="evidence-details">
-                    <summary>Why this matters</summary>
-                    <div class="evidence-content">
-                      <span>How we handle uncertainty</span>
-                      <strong>Unknown stays unknown.</strong>
-                      <small>We will never treat missing evidence as a clean bill of health.</small>
-                    </div>
-                  </details>
-                </div>
-              </article>
-            </div>
-
-            <div class="report-bottom">
-              <p><span class="bottom-dot" aria-hidden="true"></span> No overall “safe” score. You get the context to make your own call.</p>
-              <button class="share-button" type="button" id="example-share-button">
-                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none">
-                  <path d="M13.6 6.4 16 4m0 0-2.4-.1M16 4l.1 2.4M16 4l-6.2 6.2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
-                  <path d="M8.2 5H5.4C4.6 5 4 5.6 4 6.4v8.2c0 .8.6 1.4 1.4 1.4h8.2c.8 0 1.4-.6 1.4-1.4v-2.8" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" />
-                </svg>
-                Copy a share link
-              </button>
-            </div>
-          </div>
         </section>
 
         <section class="closing-section" aria-labelledby="closing-title">
