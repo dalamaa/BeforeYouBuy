@@ -135,6 +135,10 @@ async function main() {
     assert.equal(livePayload.report.lead.label, "Your report summary");
     assert.equal(livePayload.report.lead.title, "6 of 7 checks complete.");
     assert.match(livePayload.report.lead.summary, /6 sales/);
+    assert.match(livePayload.report.lead.interpretation, /active mint authority/);
+    assert.ok(livePayload.report.nextSteps.some((step) => step.includes("create additional tokens")));
+    assert.ok(livePayload.report.nextSteps.some((step) => step.includes("largest wallet groups")));
+    assert.ok(livePayload.report.nextSteps.some((step) => step.includes("swap quote")));
     assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").statusLabel, "Disabled");
     assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").statusTone, "clear");
     assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").statusLabel, "Holdings reported");
@@ -196,6 +200,19 @@ async function main() {
     });
     assert.equal(finding(noPrice, "sudden-price-loss", "holder-concentration").resultDetail, "approximately 615.0 thousand tokens · marked value unavailable");
     assert.equal(finding(noPrice, "sudden-price-loss", "developer-holdings").resultDetail, "125.0 thousand tokens · marked value unavailable");
+
+    const activeAuthorities = handler._test.makeReport({
+      address: ADDRESS,
+      info: { status: "ok", payload: makeInfo(ADDRESS, { mint_authority: "yes", freeze_authority: "yes" }) },
+      data: { status: "ok", payload: makeData(ADDRESS) },
+      checkedAt: "2026-12-12T00:00:00Z",
+      checkAgainUrl: "https://example.com/?address=test",
+    });
+    assert.equal(finding(activeAuthorities, "sudden-price-loss", "mint-authority").statusLabel, "Risk detected");
+    assert.equal(finding(activeAuthorities, "control-over-tokens", "freeze-authority").statusLabel, "Risk detected");
+    assert.match(activeAuthorities.lead.interpretation, /active freeze authority/);
+    assert.ok(activeAuthorities.nextSteps.some((step) => step.includes("freeze authority")));
+    assert.ok(activeAuthorities.nextSteps.some((step) => step.includes("additional tokens")));
 
     const pdf = await handler._test.createPdf(direct);
     assert.equal(Buffer.from(pdf).subarray(0, 4).toString("ascii"), "%PDF");

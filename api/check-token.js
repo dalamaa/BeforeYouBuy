@@ -485,6 +485,79 @@ function buildReportSummary({ tokenName, tokenSymbol, findings }) {
   return sentences.slice(0, 4).join(" ");
 }
 
+function buildReportInterpretation({ findings }) {
+  const byId = (id) => findings.find((finding) => finding.id === id);
+  const statements = [];
+  const riskOrder = ["freeze-authority", "mint-authority", "selling-restrictions", "developer-holdings"];
+
+  riskOrder.forEach((id) => {
+    const finding = byId(id);
+    if (finding && finding.status === "concern") statements.push(finding.summary);
+  });
+
+  const concentration = byId("holder-concentration");
+  if (concentration && numberValue(concentration.technical && concentration.technical.value) !== null) {
+    statements.push(`The 10 largest wallet groups hold ${formatPercent(concentration.technical.value)} of the supply. That shows concentration, not intent.`);
+  }
+
+  const restrictions = byId("selling-restrictions");
+  if (restrictions && restrictions.status === "unknown") {
+    statements.push("Selling restrictions are not verified.");
+  }
+
+  const reserves = byId("pool-reserves");
+  if (!statements.length && reserves && numberValue(reserves.technical && reserves.technical.value) !== null) {
+    statements.push(`Reported trading reserves are ${formatReadableUsd(reserves.technical.value)}. This is a changing market snapshot, not a promise that your sale will execute.`);
+  }
+
+  const unknownCount = findings.filter((finding) => finding.status === "unknown").length;
+  if (unknownCount > 0 && !statements.some((statement) => statement.includes("not verified"))) {
+    statements.push(`${unknownCount} check${unknownCount === 1 ? " remains" : "s remain"} unverified. Missing information does not establish safety.`);
+  }
+
+  if (!statements.length) {
+    statements.push("The available checks returned factual findings, but they do not establish that this token is safe or sellable.");
+  }
+  return statements.slice(0, 3).join(" ");
+}
+
+function buildNextSteps({ findings }) {
+  const byId = (id) => findings.find((finding) => finding.id === id);
+  const steps = [];
+  const add = (step) => {
+    if (!steps.includes(step)) steps.push(step);
+  };
+  const freeze = byId("freeze-authority");
+  const mint = byId("mint-authority");
+  const restrictions = byId("selling-restrictions");
+  const concentration = byId("holder-concentration");
+  const developer = byId("developer-holdings");
+  const reserves = byId("pool-reserves");
+
+  if (freeze && freeze.status === "concern") add("Find out who controls the freeze authority and why they can freeze token accounts.");
+  if (mint && mint.status === "concern") add("Find out who can create additional tokens and whether new issuance is controlled.");
+  if (concentration && numberValue(concentration.technical && concentration.technical.value) !== null) {
+    add("Identify whether the largest wallet groups are exchanges, liquidity pools, burn addresses or private wallets.");
+  }
+  if (developer && developer.status === "concern") {
+    add("Check whether the identified developer-linked address is connected to other wallets; this report cannot trace every wallet.");
+  }
+  if (restrictions && restrictions.status === "concern") {
+    add("Treat the flagged selling restriction as a reason to stop and investigate before committing money.");
+  } else if (restrictions && restrictions.status === "unknown") {
+    add("Independently check whether you can sell the token before committing money; this report could not verify it.");
+  }
+  if (reserves && numberValue(reserves.technical && reserves.technical.value) !== null) {
+    add(`The report shows ${formatReadableUsd(reserves.technical.value)} in reported reserves; get an actual swap quote for your amount before committing money.`);
+  } else if (reserves && reserves.status === "unknown") {
+    add("No trading-reserve figure was reported; get an actual swap quote before committing money.");
+  }
+
+  const relevant = steps.slice(0, 5);
+  relevant.push("Confirm the token address from its official source, investigate liquidity locks and creator wallet history, and pause if anyone is pressuring you to buy quickly.");
+  return relevant;
+}
+
 function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
   const infoData = info && info.payload && info.payload.data;
   const dataData = data && data.payload && data.payload.data;
@@ -883,7 +956,9 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     label: "Your report summary",
     title: `${completed} of ${allFindings.length} checks complete.`,
     summary: buildReportSummary({ tokenName, tokenSymbol, findings: allFindings }),
+    interpretation: buildReportInterpretation({ findings: allFindings }),
   };
+  const nextSteps = buildNextSteps({ findings: allFindings });
 
   const endpointStatus = {
     info: info ? info.status : "unknown",
@@ -894,6 +969,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     "A top-wallet percentage can include exchanges, pools, burn addresses, or grouped wallets; it does not identify intent.",
     "Pool reserves and recorded sells describe recent market data, not a guarantee that your future sale will execute at a fair price.",
     "This report does not verify liquidity locking, creator wallet history, or token impersonation.",
+    "Numeric concentration, reserve, and selling-activity values are shown as context; this report does not apply universal risk thresholds.",
   ];
   if (endpointStatus.info !== "ok" || endpointStatus.data !== "ok") {
     limitations.unshift("One CoinGecko endpoint was unavailable, so some findings are partial or unknown.");
@@ -919,6 +995,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     lead,
     counts,
     sections,
+    nextSteps,
     limitations,
   };
 }
@@ -1095,6 +1172,7 @@ function reportHeadlineForFindings(report, findings) {
   return [
     report.lead && report.lead.title ? report.lead.title : `${completed} of ${findings.length} checks complete.`,
     report.lead && report.lead.summary ? report.lead.summary : "CoinGecko returned the available findings for this token.",
+    report.lead && report.lead.interpretation ? report.lead.interpretation : "The available checks do not establish that this token is safe or sellable.",
   ];
 }
 
@@ -1321,10 +1399,11 @@ async function createPdf(report) {
   y -= 12;
 
   const findings = flattenReportFindings(report);
-  const [headline, headlineSummary] = reportHeadlineForFindings(report, findings);
+  const [headline, headlineSummary, headlineInterpretation] = reportHeadlineForFindings(report, findings);
   const headlineLines = wrapMeasured(headline, serifBold, 14, contentWidth - 54);
   const headlineSummaryLines = wrapMeasured(headlineSummary, regular, 8.5, contentWidth - 54);
-  const headlineHeight = Math.max(74, 28 + headlineLines.length * 16 + headlineSummaryLines.length * 11);
+  const headlineInterpretationLines = wrapMeasured(`What this means: ${headlineInterpretation}`, regular, 7.8, contentWidth - 54);
+  const headlineHeight = Math.max(90, 28 + headlineLines.length * 16 + headlineSummaryLines.length * 11 + headlineInterpretationLines.length * 10 + 8);
   ensureSpace(headlineHeight + 25);
   const headlineTop = y;
   const headlineBottom = y - headlineHeight;
@@ -1341,6 +1420,11 @@ async function createPdf(report) {
     page.drawText(summaryLine, { font: regular, size: 8.5, color: colors.soft, x: margin + 18, y: headlineY });
     headlineY -= 11;
   }
+  headlineY -= 2;
+  for (const interpretationLine of headlineInterpretationLines) {
+    page.drawText(interpretationLine, { font: regular, size: 7.8, color: colors.ink, x: margin + 18, y: headlineY });
+    headlineY -= 10;
+  }
   page.drawCircle({ x: width - margin - 25, y: headlineTop - 31, size: 13, color: colors.blueSoft, borderColor: colors.ink, borderWidth: 1 });
   line(width - margin - 15, headlineTop - 41, width - margin - 7, headlineTop - 49, colors.signal, 2.4);
   y = headlineBottom - 16;
@@ -1356,6 +1440,11 @@ async function createPdf(report) {
     row.forEach((finding, column) => drawFindingCard(finding, margin + column * (cardWidth + cardGap), rowTop, cardWidth));
     y = rowTop - rowHeight - 10;
   }
+
+  ensureSpace(100);
+  rule();
+  sectionLabel("BEFORE YOU BUY");
+  for (const step of report.nextSteps || []) drawWrapped(`- ${step}`, { size: 8, color: colors.soft, maxWidth: contentWidth, lineHeight: 10.5, after: 2 });
 
   ensureSpace(80);
   rule();

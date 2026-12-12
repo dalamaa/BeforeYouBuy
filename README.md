@@ -54,7 +54,7 @@ The report is organized around three consumer questions:
 3. Could someone control my tokens?
    - Active freeze authority.
 
-Every finding leads with the possible financial consequence. The collapsed `See technical evidence` panel includes the actual value, API field, source, freshness, supporting data, interpretation, limitation, and a CoinGecko documentation link. Missing and null data remains unknown. The app does not create an overall safety score, scam verdict, liquidity-lock claim, or guaranteed-sellability claim.
+Every finding leads with the possible financial consequence. The collapsed `More details` panel includes the actual value, API field, source, freshness, supporting data, interpretation, limitation, and a CoinGecko documentation link. Missing and null data remains unknown. The app does not create an overall safety score, scam verdict, liquidity-lock claim, or guaranteed-sellability claim.
 
 ## Sharing and PDF export
 

@@ -32,7 +32,7 @@ const MASCOT_STATES = {
 const ERROR_COPY = {
   empty: "Paste the token address first so we know what to check.",
   invalid: "That doesn't look like a Solana token address. Ask the person recommending the token to send you its address again.",
-  not_found: "I couldn't find enough information about this token to check its risks. That doesn't mean it's safe.",
+  not_found: "We couldn't find market or security data for this token. Without that information, we can't assess its risks. Confirm the token address and investigate it independently before spending money.",
   server_config: "The checker is temporarily unavailable because it isn't connected to CoinGecko. Please try again later.",
   rate_limit: "Too many checks are happening right now. Please try again in a moment.",
   temporary: "I couldn't complete the check right now. Please try again.",
@@ -254,7 +254,7 @@ function getReportHeadline(report, findings) {
 function renderReportHeadline(report, findings) {
   const headline = getReportHeadline(report, findings);
   return `<div class="report-headline">
-    <div class="report-headline-copy"><p class="report-headline-label">${escapeHtml(headline.label)}</p><h2>${escapeHtml(headline.title)}</h2><p>${escapeHtml(headline.summary)}</p></div>
+    <div class="report-headline-copy"><p class="report-headline-label">${escapeHtml(headline.label)}</p><h2>${escapeHtml(headline.title)}</h2><p class="report-headline-summary">${escapeHtml(headline.summary)}</p>${report.lead?.interpretation ? `<p class="report-headline-interpretation"><strong>What this means:</strong> ${escapeHtml(report.lead.interpretation)}</p>` : ""}</div>
     <div class="report-inspector" aria-hidden="true">${renderInspectorMascot()}</div>
   </div>`;
 }
@@ -308,6 +308,11 @@ function renderReport(report) {
     ${renderReportHeadline(report, findings)}
 
     <div class="report-findings"><div class="finding-card-grid">${findings.map(renderFinding).join("")}</div></div>
+
+    <div class="before-buy-section">
+      <h3>Before you buy</h3>
+      <ul>${(report.nextSteps || []).map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ul>
+    </div>
 
     <div class="live-limitations">
       <h3>Important limits of this report</h3>
