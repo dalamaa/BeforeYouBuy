@@ -169,7 +169,6 @@ main,
 }
 
 .eyebrow,
-.card-kicker,
 .report-label,
 .finding-type {
   margin: 0;
@@ -269,15 +268,16 @@ h1 {
   color: var(--white);
 }
 
-.check-card form {
-  position: relative;
+.address-illustration {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  margin: -4px 0 13px;
 }
 
 .inspector-mascot {
-  position: absolute;
-  top: -104px;
-  right: 8px;
-  z-index: 2;
   width: 138px;
   height: 114px;
   pointer-events: none;
@@ -308,45 +308,15 @@ h1 {
   transform-origin: center;
 }
 
-.inspector-mascot-caption {
-  position: absolute;
-  top: 0;
-  left: -67px;
+.address-illustration .input-wrap {
   z-index: 1;
-  padding: 4px 7px;
-  border: 1px solid #d6aa32;
-  border-radius: 6px;
-  background: var(--signal-soft);
-  color: var(--ink);
-  font-size: 0.61rem;
-  font-weight: 700;
-  line-height: 1.2;
-  white-space: nowrap;
+  width: 100%;
+  min-width: 0;
+  margin-top: -24px;
 }
 
-.inspector-mascot-caption::after {
-  position: absolute;
-  right: -7px;
-  bottom: 5px;
-  width: 0;
-  height: 0;
-  border-top: 5px solid transparent;
-  border-bottom: 5px solid transparent;
-  border-left: 7px solid #d6aa32;
-  content: "";
-}
-
-.inspector-mascot-caption::before {
-  position: absolute;
-  right: -5px;
-  bottom: 5px;
-  z-index: 1;
-  width: 0;
-  height: 0;
-  border-top: 4px solid transparent;
-  border-bottom: 4px solid transparent;
-  border-left: 6px solid var(--signal-soft);
-  content: "";
+.check-card form {
+  min-width: 0;
 }
 
 .check-card::before {
@@ -358,38 +328,6 @@ h1 {
   border-radius: 0 var(--radius-lg) 0 100%;
   background: var(--signal);
   content: "";
-}
-
-.card-kicker {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 15px;
-  color: #b9d8d0;
-}
-
-.kicker-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--signal);
-}
-
-.check-card h2 {
-  position: relative;
-  max-width: 12ch;
-  margin-bottom: 11px;
-  font-size: clamp(1.95rem, 3vw, 2.7rem);
-  font-weight: 600;
-  line-height: 1.02;
-}
-
-.card-intro {
-  max-width: 39ch;
-  margin-bottom: 17px;
-  color: #c4ced8;
-  font-size: 0.94rem;
 }
 
 .check-card label {
@@ -586,30 +524,11 @@ h1 {
   line-height: 1.55;
 }
 
-.card-footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 15px;
-  color: #97acbe;
-  font-size: 0.73rem;
-}
-
 .card-attribution {
   margin: 6px 0 0;
   color: #b8c7d2;
   font-size: 0.78rem;
   font-weight: 600;
-}
-
-.tiny-shield,
-.tiny-shield svg {
-  width: 17px;
-  height: 17px;
-}
-
-.tiny-shield {
-  color: #8ac6b1;
 }
 
 .how-section {
@@ -1572,27 +1491,23 @@ h1 {
   }
 
   .inspector-mascot {
-    top: -48px;
-    right: 6px;
     width: 90px;
     height: 74px;
   }
 
-  .inspector-mascot-caption {
-    top: 34px;
-    left: -53px;
-    padding: 3px 5px;
-    font-size: 0.55rem;
+  .address-illustration {
+    margin-top: -2px;
+    margin-bottom: 11px;
+  }
+
+  .address-illustration .input-wrap {
+    margin-top: -14px;
   }
 
   .check-card::before {
     width: 67px;
     height: 67px;
     border-radius: 0 21px 0 100%;
-  }
-
-  .check-card h2 {
-    font-size: 2.15rem;
   }
 
   .input-wrap input {

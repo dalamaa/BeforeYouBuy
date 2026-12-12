@@ -15,7 +15,6 @@ const downloadPdfButton = document.querySelector("#download-pdf-button");
 const exampleShareButton = document.querySelector("#example-share-button");
 const exampleTokenButton = document.querySelector("#try-example-button");
 const inspectorMascot = document.querySelector(".inspector-mascot");
-const mascotCaption = document.querySelector(".inspector-mascot-caption");
 const mascotStatus = document.querySelector("#mascot-status");
 
 const API_ENDPOINT = "/api/check-token";
@@ -59,11 +58,10 @@ function setError(message) {
 }
 
 function setMascotState(state) {
-  if (!inspectorMascot || !mascotCaption || !mascotStatus) return;
+  if (!inspectorMascot || !mascotStatus) return;
   const label = MASCOT_STATES[state] || MASCOT_STATES.idle;
   inspectorMascot.classList.remove("is-idle", "is-checking", "is-ready");
   inspectorMascot.classList.add(`is-${state}`);
-  mascotCaption.textContent = label;
   mascotStatus.textContent = label;
 }
 
