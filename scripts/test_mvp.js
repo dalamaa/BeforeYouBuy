@@ -124,6 +124,9 @@ async function main() {
     assert.equal(finding(livePayload.report, "sudden-price-loss", "mint-authority").status, "concern");
     assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").status, "clear");
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").technical.displayValue, "6");
+    assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").question, "Can someone freeze my tokens?");
+    assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").result, "6 sells in 24h");
+    assert.deepEqual(livePayload.report.counts, { concern: 2, clear: 1, context: 3, unknown: 1 });
     assert.equal(JSON.stringify(livePayload).includes("fixture-key"), false);
 
     delete process.env.COINGECKO_API_KEY;

@@ -62,72 +62,102 @@
               <p>This report is fictional and illustrative only. Its findings are not connected to a token address or current CoinGecko data.</p>
             </div>
 
-            <div class="report-lead">
-              <div class="risk-mark attention" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none">
-                  <path d="M12 3.5 21 20H3l9-16.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
-                  <path d="M12 9v4.5M12 17.1v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
-                </svg>
-              </div>
+            <div class="report-summary" aria-label="Finding summary">
               <div>
-                <p class="finding-type">Worth paying attention to</p>
-                <h3>This token may be hard to sell without losing money.</h3>
-                <p class="finding-summary">There may not be enough regular buying and selling activity to support a fair price when you need to exit.</p>
+                <p class="report-summary-label">Seven checks at a glance</p>
+                <div class="summary-counts">
+                  <span class="summary-count context"><strong>3</strong><span>review</span></span>
+                  <span class="summary-count unknown"><strong>1</strong><span>unknown</span></span>
+                  <span class="summary-count clear"><strong>3</strong><span>no issue found</span></span>
+                </div>
               </div>
+              <p class="report-summary-note">These counts describe individual checks, not an overall safety rating.</p>
             </div>
 
-            <div class="finding-list">
-              <article class="finding-row">
-                <div class="finding-status concern" aria-label="Potential concern"></div>
-                <div class="finding-copy">
-                  <h4>A few wallets could move the price quickly.</h4>
-                  <p>When a small number of wallets hold most of the tokens, one large sale could push the price down.</p>
-                  <details class="evidence-details">
-                    <summary>See the evidence</summary>
-                    <div class="evidence-content">
-                      <span>What we found</span>
-                      <strong>Top 10 wallets hold about 78% of the supply.</strong>
-                      <small>This shows concentration, not intent. It does not prove anyone will sell.</small>
-                    </div>
-                  </details>
-                </div>
-              </article>
+            <div class="report-findings">
+              <div class="finding-list">
+                <article class="finding-row finding-context">
+                  <div class="finding-status-icon context" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" /><path d="M12 10.2v5.1M12 7.7v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></div>
+                  <div class="finding-copy">
+                    <p class="finding-technical-label">Holder concentration</p>
+                    <h3 class="finding-question">Do a few wallets control a large share?</h3>
+                    <p class="finding-summary">A large share in a few wallets could let one sale push the price down quickly. This shows concentration, not intent.</p>
+                    <details class="evidence-details"><summary>See evidence</summary><div class="evidence-content"><span>Actual CoinGecko value</span><strong>78%</strong><small>Technical check: Top-10 holder concentration · Fictional sample evidence only.</small></div></details>
+                  </div>
+                  <div class="finding-result context"><span class="finding-result-status">Review</span><strong>78%</strong></div>
+                </article>
 
-              <article class="finding-row">
-                <div class="finding-status clear" aria-label="No sign of this particular concern"></div>
-                <div class="finding-copy">
-                  <h4>No sign that more tokens can be created.</h4>
-                  <p>Based on the available information, the person who made this token cannot add new tokens through the mint.</p>
-                  <details class="evidence-details">
-                    <summary>See the evidence</summary>
-                    <div class="evidence-content">
-                      <span>What we found</span>
-                      <strong>Mint authority is disabled.</strong>
-                      <small>This only answers one question. It does not mean the token is safe.</small>
-                    </div>
-                  </details>
-                </div>
-              </article>
+                <article class="finding-row finding-context">
+                  <div class="finding-status-icon context" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" /><path d="M12 10.2v5.1M12 7.7v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></div>
+                  <div class="finding-copy">
+                    <p class="finding-technical-label">Liquidity / reserves</p>
+                    <h3 class="finding-question">Is there money available for trading?</h3>
+                    <p class="finding-summary">Smaller reserves can make a sale move the price more. This is a snapshot, not a promise of sellability.</p>
+                    <details class="evidence-details"><summary>See evidence</summary><div class="evidence-content"><span>Actual CoinGecko value</span><strong>$18.42K</strong><small>Technical check: Reported trading pool reserves · Fictional sample evidence only.</small></div></details>
+                  </div>
+                  <div class="finding-result context"><span class="finding-result-status">Review</span><strong>$18.42K</strong></div>
+                </article>
 
-              <article class="finding-row">
-                <div class="finding-status unknown" aria-label="Not enough information"></div>
-                <div class="finding-copy">
-                  <h4>We don’t have enough information about freezing.</h4>
-                  <p>We could not confirm whether someone can stop transfers. Missing information is not proof that this risk is absent.</p>
-                  <details class="evidence-details">
-                    <summary>Why this matters</summary>
-                    <div class="evidence-content">
-                      <span>How we handle uncertainty</span>
-                      <strong>Unknown stays unknown.</strong>
-                      <small>We will never treat missing evidence as a clean bill of health.</small>
-                    </div>
-                  </details>
-                </div>
-              </article>
+                <article class="finding-row finding-context">
+                  <div class="finding-status-icon context" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" /><path d="M12 10.2v5.1M12 7.7v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg></div>
+                  <div class="finding-copy">
+                    <p class="finding-technical-label">Selling activity</p>
+                    <h3 class="finding-question">Are people actually selling?</h3>
+                    <p class="finding-summary">Recorded sales show that others sold recently; they do not guarantee your sale will work or hold its price.</p>
+                    <details class="evidence-details"><summary>See evidence</summary><div class="evidence-content"><span>Actual CoinGecko value</span><strong>146 sells in 24h</strong><small>Technical check: Recent recorded selling activity · Fictional sample evidence only.</small></div></details>
+                  </div>
+                  <div class="finding-result context"><span class="finding-result-status">Review</span><strong>146 sells in 24h</strong></div>
+                </article>
+
+                <article class="finding-row finding-unknown">
+                  <div class="finding-status-icon unknown" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M9.5 9a2.6 2.6 0 1 1 4.5 1.8c-.9.8-2 1.1-2 2.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><circle cx="12" cy="16.8" r=".8" fill="currentColor" /></svg></div>
+                  <div class="finding-copy">
+                    <p class="finding-technical-label">Honeypot check</p>
+                    <h3 class="finding-question">Could I be blocked from selling?</h3>
+                    <p class="finding-summary">CoinGecko did not provide a conclusive selling-restriction result. This does not prove you can sell.</p>
+                    <details class="evidence-details"><summary>See evidence</summary><div class="evidence-content"><span>Actual CoinGecko value</span><strong>Unknown</strong><small>Technical check: Possible selling restrictions · Fictional sample evidence only.</small></div></details>
+                  </div>
+                  <div class="finding-result unknown"><span class="finding-result-status">Unknown</span><strong>Unknown</strong></div>
+                </article>
+
+                <article class="finding-row finding-clear">
+                  <div class="finding-status-icon clear" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5.5 12.1 4.1 4.1L18.7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></div>
+                  <div class="finding-copy">
+                    <p class="finding-technical-label">Freeze authority</p>
+                    <h3 class="finding-question">Can someone freeze my tokens?</h3>
+                    <p class="finding-summary">CoinGecko reports that the freeze authority is disabled.</p>
+                    <details class="evidence-details"><summary>See evidence</summary><div class="evidence-content"><span>Actual CoinGecko value</span><strong>No</strong><small>Technical check: Active freeze authority · Fictional sample evidence only.</small></div></details>
+                  </div>
+                  <div class="finding-result clear"><span class="finding-result-status">No issue found</span><strong>No</strong></div>
+                </article>
+
+                <article class="finding-row finding-clear">
+                  <div class="finding-status-icon clear" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5.5 12.1 4.1 4.1L18.7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></div>
+                  <div class="finding-copy">
+                    <p class="finding-technical-label">Mint authority</p>
+                    <h3 class="finding-question">Can someone create more tokens?</h3>
+                    <p class="finding-summary">CoinGecko reports that the mint authority is disabled.</p>
+                    <details class="evidence-details"><summary>See evidence</summary><div class="evidence-content"><span>Actual CoinGecko value</span><strong>No</strong><small>Technical check: Active mint authority · Fictional sample evidence only.</small></div></details>
+                  </div>
+                  <div class="finding-result clear"><span class="finding-result-status">No issue found</span><strong>No</strong></div>
+                </article>
+
+                <article class="finding-row finding-clear">
+                  <div class="finding-status-icon clear" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m5.5 12.1 4.1 4.1L18.7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></div>
+                  <div class="finding-copy">
+                    <p class="finding-technical-label">Developer holdings</p>
+                    <h3 class="finding-question">How much does the developer hold?</h3>
+                    <p class="finding-summary">CoinGecko reports 0% for its known developer-linked address. Other wallets or developer connections may not be included.</p>
+                    <details class="evidence-details"><summary>See evidence</summary><div class="evidence-content"><span>Actual CoinGecko value</span><strong>0% reported</strong><small>Technical check: Developer-linked holdings · Identified developer address only; fictional sample evidence.</small></div></details>
+                  </div>
+                  <div class="finding-result clear"><span class="finding-result-status">No issue found</span><strong>0% reported</strong></div>
+                </article>
+              </div>
             </div>
 
             <div class="report-bottom">
-              <p><span class="bottom-dot" aria-hidden="true"></span> Fictional example only. No live data is used here.</p>
+              <p class="report-disclaimer">These checks identify specific risks. They do not guarantee that a token is safe, profitable or sellable.</p>
+              <span class="source-link">Fictional example only · No live data</span>
             </div>
           </div>
         </section>

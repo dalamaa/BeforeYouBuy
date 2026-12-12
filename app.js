@@ -145,7 +145,10 @@ function riskIcon(status) {
   if (status === "clear") {
     return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="m5.5 12.1 4.1 4.1L18.7 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
   }
-  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" /><path d="M12 10.2v5.1M12 7.7v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>`;
+  if (status === "context") {
+    return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" /><path d="M12 10.2v5.1M12 7.7v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>`;
+  }
+  return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M9.5 9a2.6 2.6 0 1 1 4.5 1.8c-.9.8-2 1.1-2 2.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><circle cx="12" cy="16.8" r=".8" fill="currentColor" /></svg>`;
 }
 
 function renderSupporting(supporting) {
@@ -159,7 +162,7 @@ function renderTechnicalEvidence(finding) {
   const technical = finding.technical || {};
   const docs = technical.docsUrl ? `<a href="${escapeHtml(technical.docsUrl)}" target="_blank" rel="noreferrer">CoinGecko documentation</a>` : "";
   return `<details class="evidence-details">
-    <summary>See technical evidence</summary>
+    <summary>See evidence</summary>
     <div class="evidence-content technical-evidence">
       <div class="technical-value"><span>Actual CoinGecko value</span><strong>${escapeHtml(technical.displayValue || "Not reported")}</strong></div>
       <dl class="technical-grid">
@@ -176,34 +179,83 @@ function renderTechnicalEvidence(finding) {
   </details>`;
 }
 
+const FINDING_ORDER = [
+  "freeze-authority",
+  "mint-authority",
+  "selling-restrictions",
+  "holder-concentration",
+  "developer-holdings",
+  "pool-reserves",
+  "recent-selling",
+];
+
+const STATUS_PRIORITY = { concern: 0, unknown: 1, context: 2, clear: 3 };
+
+function flattenFindings(report) {
+  return (report.sections || [])
+    .flatMap((section) => section.findings || [])
+    .sort((left, right) => {
+      const statusDifference = (STATUS_PRIORITY[left.status] ?? 2) - (STATUS_PRIORITY[right.status] ?? 2);
+      if (statusDifference) return statusDifference;
+      return FINDING_ORDER.indexOf(left.id) - FINDING_ORDER.indexOf(right.id);
+    });
+}
+
+function findingResult(finding) {
+  if (finding.result) return finding.result;
+  return finding.technical && finding.technical.displayValue ? finding.technical.displayValue : "Unknown";
+}
+
 function renderFinding(finding) {
+  const technical = finding.technical || {};
+  const question = finding.question || finding.title || "This check is unavailable.";
+  const technicalLabel = finding.technicalLabel || technical.check || "Technical check";
+  const statusLabel = finding.statusLabel || "Unknown";
   return `<article class="finding-row finding-${escapeHtml(finding.status)}">
-    <div class="finding-status ${escapeHtml(finding.status)}" aria-label="${escapeHtml(finding.statusLabel)}"></div>
+    <div class="finding-status-icon ${escapeHtml(finding.status)}" aria-hidden="true">${riskIcon(finding.status)}</div>
     <div class="finding-copy">
-      <p class="finding-status-label ${escapeHtml(finding.status)}">${escapeHtml(finding.statusLabel)}</p>
-      <h4>${escapeHtml(finding.title)}</h4>
-      <p>${escapeHtml(finding.summary)}</p>
+      <p class="finding-technical-label">${escapeHtml(technicalLabel)}</p>
+      <h3 class="finding-question">${escapeHtml(question)}</h3>
+      <p class="finding-summary">${escapeHtml(finding.summary || "No plain-English explanation was reported.")}</p>
       ${renderTechnicalEvidence(finding)}
+    </div>
+    <div class="finding-result ${escapeHtml(finding.status)}">
+      <span class="finding-result-status">${escapeHtml(statusLabel)}</span>
+      <strong>${escapeHtml(findingResult(finding))}</strong>
     </div>
   </article>`;
 }
 
-function renderSection(section) {
-  const priority = { concern: 0, context: 1, unknown: 2, clear: 3 };
-  const findings = [...(section.findings || [])].sort((left, right) => (priority[left.status] ?? 2) - (priority[right.status] ?? 2));
-  return `<section class="live-report-section" aria-labelledby="section-${escapeHtml(section.id)}">
-    <h3 id="section-${escapeHtml(section.id)}">${escapeHtml(section.title)}</h3>
-    <p class="section-intro">${escapeHtml(section.intro)}</p>
-    <div class="finding-list">${findings.map(renderFinding).join("")}</div>
-  </section>`;
+function renderFindingSummary(report, findings) {
+  const counts = findings.reduce((summary, finding) => {
+    summary[finding.status] = (summary[finding.status] || 0) + 1;
+    return summary;
+  }, { concern: 0, clear: 0, context: 0, unknown: 0 });
+  const labels = [
+    ["concern", "risk detected"],
+    ["unknown", "unknown"],
+    ["context", "review"],
+    ["clear", "no issue found"],
+  ];
+  const countMarkup = labels
+    .filter(([status]) => counts[status])
+    .map(([status, label]) => `<span class="summary-count ${status}"><strong>${counts[status]}</strong><span>${label}</span></span>`)
+    .join("");
+  return `<div class="report-summary" aria-label="Finding summary">
+    <div>
+      <p class="report-summary-label">Seven checks at a glance</p>
+      <div class="summary-counts">${countMarkup}</div>
+    </div>
+    <p class="report-summary-note">These counts describe individual checks, not an overall safety rating.</p>
+  </div>`;
 }
 
 function renderReport(report) {
   const tokenName = report.token.name || "Unknown token";
   const tokenSymbol = report.token.symbol ? ` <span>${escapeHtml(report.token.symbol.toUpperCase())}</span>` : "";
   const avatar = escapeHtml(tokenName.slice(0, 1).toUpperCase());
-  const lead = report.lead || { status: "unknown", label: "Report summary", title: "Information is limited.", summary: "Unknown stays unknown." };
   const limitations = (report.limitations || []).map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+  const findings = flattenFindings(report);
 
   liveContent.innerHTML = `<div class="report-board live-report-board" aria-label="Live token risk report">
     <div class="report-topline">
@@ -223,23 +275,16 @@ function renderReport(report) {
 
     ${report.partial ? `<div class="report-note partial-note"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12 3.5 21 20H3l9-16.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><path d="M12 9v4.5M12 17.1v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg><p>Some CoinGecko information was unavailable. The affected checks stay unknown instead of being treated as safe.</p></div>` : ""}
 
-    <div class="report-lead ${escapeHtml(lead.status)}">
-      <div class="risk-mark ${lead.status === "concern" ? "attention" : lead.status === "clear" ? "clear-mark" : "unknown-mark"}" aria-hidden="true">${riskIcon(lead.status)}</div>
-      <div>
-        <p class="finding-type">${escapeHtml(lead.label)}</p>
-        <h3>${escapeHtml(lead.title)}</h3>
-        <p class="finding-summary">${escapeHtml(lead.summary)}</p>
-      </div>
-    </div>
+    ${renderFindingSummary(report, findings)}
 
-    <div class="live-sections">${(report.sections || []).map(renderSection).join("")}</div>
+    <div class="report-findings"><div class="finding-list">${findings.map(renderFinding).join("")}</div></div>
 
     <div class="live-limitations">
       <h3>Important limits of this report</h3>
       <ul>${limitations}</ul>
     </div>
     <div class="report-bottom">
-      <p><span class="bottom-dot" aria-hidden="true"></span> No overall “safe” score. Missing information stays unknown.</p>
+      <p class="report-disclaimer">These checks identify specific risks. They do not guarantee that a token is safe, profitable or sellable.</p>
       <a class="source-link" href="${escapeHtml(report.source.attributionUrl)}" target="_blank" rel="noreferrer">Powered by CoinGecko</a>
     </div>
   </div>`;

@@ -79,11 +79,80 @@ function shortAddress(address) {
 
 function displayStatus(status) {
   return {
-    concern: "Potential concern",
-    clear: "No sign found",
-    unknown: "Not enough information",
-    context: "What the data shows",
-  }[status] || "Not enough information";
+    concern: "Risk detected",
+    clear: "No issue found",
+    unknown: "Unknown",
+    context: "Review",
+  }[status] || "Unknown";
+}
+
+const FINDING_PRESENTATION = {
+  "freeze-authority": {
+    question: "Can someone freeze my tokens?",
+    technicalLabel: "Freeze authority",
+  },
+  "mint-authority": {
+    question: "Can someone create more tokens?",
+    technicalLabel: "Mint authority",
+  },
+  "selling-restrictions": {
+    question: "Could I be blocked from selling?",
+    technicalLabel: "Honeypot check",
+  },
+  "holder-concentration": {
+    question: "Do a few wallets control a large share?",
+    technicalLabel: "Holder concentration",
+  },
+  "developer-holdings": {
+    question: "How much does the developer hold?",
+    technicalLabel: "Developer holdings",
+  },
+  "pool-reserves": {
+    question: "Is there money available for trading?",
+    technicalLabel: "Liquidity / reserves",
+  },
+  "recent-selling": {
+    question: "Are people actually selling?",
+    technicalLabel: "Selling activity",
+  },
+};
+
+const FINDING_ORDER = [
+  "freeze-authority",
+  "mint-authority",
+  "selling-restrictions",
+  "holder-concentration",
+  "developer-holdings",
+  "pool-reserves",
+  "recent-selling",
+];
+
+function authorityResult(value) {
+  if (!hasValue(value)) return "Unknown";
+  const normalized = String(value).toLowerCase();
+  if (normalized === "yes") return "Yes";
+  if (normalized === "no") return "No";
+  return "Unknown";
+}
+
+function findingResult(finding) {
+  const value = finding.technical && finding.technical.value;
+  switch (finding.id) {
+    case "freeze-authority":
+    case "mint-authority":
+    case "selling-restrictions":
+      return authorityResult(value);
+    case "holder-concentration":
+      return numberValue(value) === null ? "Unknown" : formatPercent(value);
+    case "developer-holdings":
+      return numberValue(value) === null ? "Unknown" : `${formatPercent(value)} reported`;
+    case "pool-reserves":
+      return numberValue(value) === null ? "Unknown" : formatUsd(value);
+    case "recent-selling":
+      return numberValue(value) === null ? "Unknown" : `${formatNumber(value)} sells in 24h`;
+    default:
+      return finding.technical && finding.technical.displayValue ? finding.technical.displayValue : "Unknown";
+  }
 }
 
 function sortFindings(findings) {
@@ -290,7 +359,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "mint-authority",
         title: "We could not confirm whether more tokens can be created.",
-        summary: "If this information is missing, we cannot rule out the possibility that the token supply could change later. Missing information is not proof that this risk is absent.",
+        summary: "CoinGecko did not report whether more tokens can be created. Missing information is not proof that this risk is absent.",
         check: "Active mint authority",
         field: "data.attributes.mint_authority",
         source: sourceInfo,
@@ -303,7 +372,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "mint-authority",
           status: "concern",
           title: "Someone may be able to create more tokens.",
-          summary: "If more tokens are added, each token could become worth less because your share of the total becomes smaller.",
+          summary: "If more tokens are added, each token could become worth less because your share becomes smaller.",
           technical: makeTechnical({
             check: "Active mint authority",
             value: mintAuthority,
@@ -319,7 +388,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "mint-authority",
           status: "clear",
           title: "CoinGecko reports no active control to create more tokens.",
-          summary: "That removes one way the supply could be increased. It does not mean the token is safe or that its price cannot fall.",
+          summary: "CoinGecko reports that the mint authority is disabled.",
           technical: makeTechnical({
             check: "Active mint authority",
             value: mintAuthority,
@@ -336,7 +405,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "freeze-authority",
         title: "We could not confirm whether transfers can be frozen.",
-        summary: "If transfers can be frozen, you might not be able to move or sell your tokens when you expect to. Missing information is not proof that this risk is absent.",
+        summary: "CoinGecko did not report whether transfers can be frozen. Missing information is not proof that this risk is absent.",
         check: "Active freeze authority",
         field: "data.attributes.freeze_authority",
         source: sourceInfo,
@@ -349,7 +418,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "freeze-authority",
           status: "concern",
           title: "Someone may be able to freeze token transfers.",
-          summary: "That could leave you unable to move or sell the tokens while the control remains active.",
+          summary: "An active freeze authority could stop you from moving or selling the tokens.",
           technical: makeTechnical({
             check: "Active freeze authority",
             value: freezeAuthority,
@@ -365,7 +434,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "freeze-authority",
           status: "clear",
           title: "CoinGecko reports no active transfer-freezing control.",
-          summary: "That removes one known way transfers could be stopped. It does not guarantee that every sale will work.",
+          summary: "CoinGecko reports that the freeze authority is disabled.",
           technical: makeTechnical({
             check: "Active freeze authority",
             value: freezeAuthority,
@@ -382,7 +451,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "holder-concentration",
         title: "We could not see how much of the supply is held by the top 10 wallets.",
-        summary: "A few large wallets can sometimes move a price quickly, but CoinGecko did not provide enough distribution data for this token. Missing information is not proof that the risk is absent.",
+        summary: "CoinGecko did not report the top-10 wallet share. Missing information is not proof that the risk is absent.",
         check: "Top-10 holder concentration",
         field: "data.attributes.holders.distribution_percentage.top_10",
         source: sourceInfo,
@@ -395,7 +464,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
         id: "holder-concentration",
         status: "context",
         title: `The top 10 wallets hold about ${formatPercent(topTen)} of the supply.`,
-        summary: "A large share in a few wallets means one large sale could push the price down quickly. This shows concentration, not intent: it does not prove anyone will sell.",
+        summary: "A large share in a few wallets could let one sale push the price down quickly. This shows concentration, not intent.",
         technical: makeTechnical({
           check: "Top-10 holder concentration",
           value: topTen,
@@ -414,7 +483,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "developer-holdings",
         title: "We could not confirm how much is held by a known developer address.",
-        summary: "If a known developer-linked wallet holds a large amount, selling could put pressure on the price. CoinGecko did not provide a usable percentage here, so we keep that possibility unknown.",
+        summary: "CoinGecko did not report a usable percentage for its identified developer address. This does not cover every wallet a team may control.",
         check: "Developer-linked holdings",
         field: "data.attributes.developer_holding_percentage",
         source: sourceInfo,
@@ -428,7 +497,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "developer-holdings",
           status: "concern",
           title: `A known developer-linked address holds about ${formatPercent(developerNumber)} of the supply.`,
-          summary: "If that wallet sells a large amount, the price could fall quickly. This is a warning about possible impact, not proof that a sale is planned.",
+          summary: "If that known developer-linked address sells a large amount, the price could fall quickly. This is not proof a sale is planned.",
           technical: makeTechnical({
             check: "Developer-linked holdings",
             value: developerHolding,
@@ -445,7 +514,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "developer-holdings",
           status: "clear",
           title: "CoinGecko reports 0% held by its known developer-linked address.",
-          summary: "That address is not currently reported as holding tokens. Other wallets or developer connections may not be included.",
+          summary: "CoinGecko reports 0% for its known developer-linked address. Other wallets or developer connections may not be included.",
           technical: makeTechnical({
             check: "Developer-linked holdings",
             value: developerHolding,
@@ -463,7 +532,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "pool-reserves",
         title: "We could not see a reported dollar value for the available trading reserves.",
-        summary: "Without this information, we cannot tell from CoinGecko how much trading depth is currently reported. Smaller reserves can make a sale move the price more.",
+        summary: "CoinGecko did not report trading reserves, so this report cannot show how much trading depth is available.",
         check: "Reported trading pool reserves",
         field: "data.attributes.total_reserve_in_usd / included[].attributes.reserve_in_usd",
         source: sourceData,
@@ -476,7 +545,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
         id: "pool-reserves",
         status: "context",
         title: `${reserveLabel}: ${formatUsd(reportedReserve)}.`,
-        summary: "Trading reserves are the money and tokens available in a pool. Smaller reserves can make your sale move the price more, so this number is useful context rather than a safety promise.",
+        summary: "Smaller reserves can make a sale move the price more. This is a snapshot, not a promise of sellability.",
         technical: makeTechnical({
           check: "Reported trading pool reserves",
           value: reportedReserve,
@@ -497,7 +566,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "recent-selling",
         title: "We could not confirm recent recorded selling activity.",
-        summary: "Recorded sales can show that other people have been able to sell recently, but CoinGecko did not provide enough correctly matched pool activity here. That does not prove selling is impossible or guaranteed.",
+        summary: "CoinGecko did not provide enough pool activity to confirm recent sales. That does not prove selling is impossible.",
         check: "Recent recorded selling activity",
         field: "included[].attributes.transactions.h24.sells",
         source: sourceData,
@@ -510,7 +579,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
         id: "recent-selling",
         status: "context",
         title: `${formatNumber(poolSummary.sells)} recorded token sells in the last 24 hours.`,
-        summary: "This shows that CoinGecko recorded other sales in the returned pools recently. It is useful context, but it does not guarantee that your sale will work or that the price will hold.",
+        summary: "Recorded sales show that others sold recently; they do not guarantee your sale will work or hold its price.",
         technical: makeTechnical({
           check: "Recent recorded selling activity",
           value: poolSummary.sells,
@@ -533,7 +602,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     ? unknownFinding({
         id: "selling-restrictions",
         title: "We could not confirm whether the token has selling restrictions.",
-        summary: "CoinGecko does not provide a conclusive answer here about whether a token can always be sold. Treat this as an open question, not as a clean bill of health.",
+        summary: "CoinGecko did not provide a conclusive selling-restriction result. This does not prove you can sell.",
         check: "Possible selling restrictions",
         field: "data.attributes.is_honeypot",
         source: sourceInfo,
@@ -547,7 +616,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "selling-restrictions",
           status: "concern",
           title: "CoinGecko reports a possible restriction on selling.",
-          summary: "You may not be able to sell normally, or a sale may fail. This is an automated warning, not proof of what will happen to your particular transaction.",
+          summary: "A possible selling restriction could make a sale fail or prevent normal selling. This automated signal is not proof.",
           technical: makeTechnical({
             check: "Possible selling restrictions",
             value: honeypot,
@@ -563,7 +632,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           id: "selling-restrictions",
           status: "clear",
           title: "CoinGecko did not report a selling restriction in this check.",
-          summary: "That is one helpful signal, but it is not a guarantee that your sale will succeed or that you will receive a fair price.",
+          summary: "CoinGecko did not report a selling restriction in this check. That is not a guarantee your sale will succeed.",
           technical: makeTechnical({
             check: "Possible selling restrictions",
             value: honeypot,
@@ -598,8 +667,18 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
   ];
 
   const allFindings = sections.flatMap((section) => section.findings);
+  allFindings.forEach((finding) => {
+    const presentation = FINDING_PRESENTATION[finding.id] || {};
+    finding.question = presentation.question || finding.title;
+    finding.technicalLabel = presentation.technicalLabel || finding.technical && finding.technical.check || "Technical check";
+    finding.result = findingResult(finding);
+  });
   const concerns = allFindings.filter((finding) => finding.status === "concern");
   const unknowns = allFindings.filter((finding) => finding.status === "unknown");
+  const counts = allFindings.reduce((summary, finding) => {
+    summary[finding.status] = (summary[finding.status] || 0) + 1;
+    return summary;
+  }, { concern: 0, clear: 0, context: 0, unknown: 0 });
   let lead;
   if (concerns.length) {
     lead = {
@@ -632,7 +711,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     "CoinGecko data can be delayed, incomplete, or change after this report is generated.",
     "A top-wallet percentage can include exchanges, pools, burn addresses, or grouped wallets; it does not identify intent.",
     "Pool reserves and recorded sells describe recent market data, not a guarantee that your future sale will execute at a fair price.",
-    "This report does not provide an overall safety score, scam verdict, liquidity-lock check, or guaranteed sellability claim.",
+    "This report does not verify liquidity locking, creator wallet history, or token impersonation.",
   ];
   if (endpointStatus.info !== "ok" || endpointStatus.data !== "ok") {
     limitations.unshift("One CoinGecko endpoint was unavailable, so some findings are partial or unknown.");
@@ -656,6 +735,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     endpointStatus,
     partial: endpointStatus.info !== "ok" || endpointStatus.data !== "ok",
     lead,
+    counts,
     sections,
     limitations,
   };
@@ -817,6 +897,17 @@ function addPdfLink(page, document, text, x, y, width, height, url) {
   annotations.push(annotation);
 }
 
+function flattenReportFindings(report) {
+  const priority = { concern: 0, unknown: 1, context: 2, clear: 3 };
+  return (report.sections || [])
+    .flatMap((section) => section.findings || [])
+    .sort((left, right) => {
+      const statusDifference = (priority[left.status] ?? 2) - (priority[right.status] ?? 2);
+      if (statusDifference) return statusDifference;
+      return FINDING_ORDER.indexOf(left.id) - FINDING_ORDER.indexOf(right.id);
+    });
+}
+
 async function createPdf(report) {
   const document = await PDFDocument.create();
   const regular = await document.embedFont(StandardFonts.Helvetica);
@@ -826,6 +917,7 @@ async function createPdf(report) {
     ink: rgb(0.078, 0.141, 0.227),
     soft: rgb(0.325, 0.384, 0.463),
     green: rgb(0.114, 0.463, 0.376),
+    amber: rgb(0.55, 0.39, 0.0),
     signal: rgb(0.949, 0.784, 0.294),
     line: rgb(0.847, 0.871, 0.859),
     paper: rgb(0.961, 0.965, 0.949),
@@ -877,49 +969,52 @@ async function createPdf(report) {
   drawWrapped(`Address: ${report.token.address}`, { size: 8.5, color: colors.soft, maxChars: 100, lineHeight: 12 });
   drawText(`Checked: ${new Date(report.checkedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`, { size: 8.5, color: colors.soft, lineHeight: 12 });
   y -= 13;
-  page.drawRectangle({ x: margin, y: y - 66, width: width - margin * 2, height: 66, color: colors.paper });
-  page.drawText(report.lead.label || "Report summary", { font: bold, size: 8, color: colors.green, x: margin + 14, y: y - 16 });
-  page.drawText(trimPdfText(report.lead.title, 90), { font: bold, size: 13, color: colors.ink, x: margin + 14, y: y - 34 });
-  const leadLines = wrapText(trimPdfText(report.lead.summary, 180), 90);
-  leadLines.slice(0, 2).forEach((line, index) => page.drawText(line, { font: regular, size: 8.5, color: colors.soft, x: margin + 14, y: y - 48 - index * 11 }));
-  y -= 88;
+  const findings = flattenReportFindings(report);
+  const counts = report.counts || findings.reduce((summary, finding) => {
+    summary[finding.status] = (summary[finding.status] || 0) + 1;
+    return summary;
+  }, { concern: 0, clear: 0, context: 0, unknown: 0 });
+  const countText = [
+    counts.concern ? `${counts.concern} risk detected` : "",
+    counts.unknown ? `${counts.unknown} unknown` : "",
+    counts.context ? `${counts.context} review` : "",
+    counts.clear ? `${counts.clear} no issue found` : "",
+  ].filter(Boolean).join("  •  ");
+  drawText("CHECK SUMMARY", { font: bold, size: 8, color: colors.green, lineHeight: 12 });
+  drawWrapped(countText || "No findings reported", { font: bold, size: 11, maxChars: 88, lineHeight: 15, after: 2 });
+  drawWrapped("These counts describe individual checks, not an overall safety rating.", { size: 8.5, color: colors.soft, maxChars: 96, lineHeight: 12, after: 10 });
   drawText("PLAIN-ENGLISH FINDINGS", { font: bold, size: 8, color: colors.green, lineHeight: 12 });
 
-  for (const section of report.sections || []) {
-    ensureSpace(70);
-    drawText(section.title, { font: bold, size: 14, lineHeight: 19 });
-    drawWrapped(section.intro, { size: 8.5, color: colors.soft, maxChars: 96, lineHeight: 12, after: 5 });
-    for (const finding of section.findings || []) {
-      const lineColor = finding.status === "concern" ? colors.rust : finding.status === "clear" ? colors.green : colors.soft;
-      ensureSpace(60);
-      page.drawCircle({ x: margin + 4, y: y + 3, size: 3.5, color: lineColor });
-      page.drawText(finding.statusLabel || displayStatus(finding.status), { font: bold, size: 7.5, color: lineColor, x: margin + 16, y });
-      y -= 12;
-      drawWrapped(finding.title, { font: bold, size: 10.5, maxChars: 92, lineHeight: 14 });
-      drawWrapped(finding.summary, { size: 8.5, color: colors.soft, maxChars: 96, lineHeight: 12, after: 7 });
-    }
-    y -= 6;
+  for (const finding of findings) {
+    const lineColor = finding.status === "concern" ? colors.rust : finding.status === "clear" ? colors.green : finding.status === "context" ? colors.amber : colors.soft;
+    const technical = finding.technical || {};
+    const result = finding.result || findingResult(finding);
+    ensureSpace(72);
+    page.drawCircle({ x: margin + 4, y: y + 3, size: 3.5, color: lineColor });
+    page.drawText(finding.statusLabel || displayStatus(finding.status), { font: bold, size: 7.5, color: lineColor, x: margin + 16, y });
+    const resultWidth = bold.widthOfTextAtSize(result, 9);
+    page.drawText(result, { font: bold, size: 9, color: lineColor, x: width - margin - resultWidth, y });
+    y -= 13;
+    drawText(finding.technicalLabel || technical.check || "Technical check", { font: bold, size: 7.5, color: colors.soft, lineHeight: 11 });
+    drawWrapped(finding.question || finding.title, { font: bold, size: 10.5, maxChars: 92, lineHeight: 14 });
+    drawWrapped(finding.summary, { size: 8.5, color: colors.soft, maxChars: 96, lineHeight: 12, after: 7 });
   }
 
   ensureSpace(90);
   rule();
   drawText("TECHNICAL EVIDENCE", { font: bold, size: 8, color: colors.green, lineHeight: 12 });
   drawWrapped("The section below preserves the evidence behind the plain-English explanations. Values are shown as reported by CoinGecko; missing values remain unknown.", { size: 8.5, color: colors.soft, maxChars: 96, lineHeight: 12, after: 9 });
-  for (const section of report.sections || []) {
-    ensureSpace(50);
-    drawText(section.title, { font: bold, size: 11.5, lineHeight: 16 });
-    for (const finding of section.findings || []) {
-      const tech = finding.technical || {};
-      ensureSpace(77);
-      drawText(`${tech.check || finding.title}: ${tech.displayValue || "Not reported"}`, { font: bold, size: 8.7, lineHeight: 12 });
-      drawWrapped(`API field: ${tech.field || "Not reported"} | Source: ${tech.source || "CoinGecko"}`, { size: 7.6, color: colors.soft, maxChars: 115, lineHeight: 10 });
-      drawWrapped(`Freshness: ${tech.freshness || "Not reported"}`, { size: 7.6, color: colors.soft, maxChars: 115, lineHeight: 10 });
-      if (tech.supporting && tech.supporting.length) {
-        drawWrapped(`Supporting data: ${tech.supporting.map((item) => `${item.label}: ${item.value}`).join("; ")}`, { size: 7.6, color: colors.soft, maxChars: 115, lineHeight: 10 });
-      }
-      drawWrapped(`Interpretation: ${tech.interpretation || "Not reported"}`, { size: 8, maxChars: 108, lineHeight: 11 });
-      drawWrapped(`Limitation: ${tech.limitations || "Not reported"}`, { size: 8, color: colors.soft, maxChars: 108, lineHeight: 11, after: 5 });
+  for (const finding of findings) {
+    const tech = finding.technical || {};
+    ensureSpace(77);
+    drawText(`${finding.technicalLabel || tech.check || finding.title}: ${tech.displayValue || "Not reported"}`, { font: bold, size: 8.7, lineHeight: 12 });
+    drawWrapped(`Technical check: ${tech.check || "Not reported"} | API field: ${tech.field || "Not reported"}`, { size: 7.6, color: colors.soft, maxChars: 115, lineHeight: 10 });
+    drawWrapped(`Source: ${tech.source || "CoinGecko"} | Freshness: ${tech.freshness || "Not reported"}`, { size: 7.6, color: colors.soft, maxChars: 115, lineHeight: 10 });
+    if (tech.supporting && tech.supporting.length) {
+      drawWrapped(`Supporting data: ${tech.supporting.map((item) => `${item.label}: ${item.value}`).join("; ")}`, { size: 7.6, color: colors.soft, maxChars: 115, lineHeight: 10 });
     }
+    drawWrapped(`Interpretation: ${tech.interpretation || "Not reported"}`, { size: 8, maxChars: 108, lineHeight: 11 });
+    drawWrapped(`Limitation: ${tech.limitations || "Not reported"}`, { size: 8, color: colors.soft, maxChars: 108, lineHeight: 11, after: 5 });
   }
 
   ensureSpace(130);
@@ -929,7 +1024,7 @@ async function createPdf(report) {
     drawWrapped(`- ${limitation}`, { size: 8.2, color: colors.soft, maxChars: 104, lineHeight: 11, after: 2 });
   }
   ensureSpace(68);
-  drawWrapped("BeforeYouBuy explains evidence; it is not financial advice and does not guarantee a profit or a successful sale.", { font: bold, size: 8.3, maxChars: 102, lineHeight: 12, after: 7 });
+  drawWrapped("These checks identify specific risks. They do not guarantee that a token is safe, profitable or sellable.", { font: bold, size: 8.3, maxChars: 102, lineHeight: 12, after: 7 });
   const link = report.checkAgainUrl || "";
   const linkText = "Check this token again: " + link;
   const linkY = y;
