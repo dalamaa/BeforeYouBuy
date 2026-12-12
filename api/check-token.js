@@ -66,6 +66,21 @@ function formatPercent(value) {
   return `${amount.toFixed(2).replace(/\.00$/, "")}%`;
 }
 
+function formatTokenPrice(value) {
+  const amount = numberValue(value);
+  if (amount === null) return "Not reported";
+  if (amount === 0) return "$0";
+  if (Math.abs(amount) >= 1) return formatUsd(amount);
+  return `$${amount.toPrecision(6)}`;
+}
+
+function formatTokenQuantity(value) {
+  const amount = numberValue(value);
+  if (amount === null) return "Not reported";
+  if (amount !== 0 && Math.abs(amount) < 0.01) return amount.toPrecision(3);
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(amount);
+}
+
 function formatValue(value) {
   if (!hasValue(value)) return "Not reported";
   if (typeof value === "object") return JSON.stringify(value);
@@ -185,7 +200,7 @@ function makeTechnical({
   };
 }
 
-function makeFinding({ id, status, title, summary, technical }) {
+function makeFinding({ id, status, title, summary, technical, resultDetail }) {
   return {
     id,
     status,
@@ -193,6 +208,7 @@ function makeFinding({ id, status, title, summary, technical }) {
     title,
     summary,
     technical,
+    resultDetail: resultDetail || "",
   };
 }
 
@@ -246,6 +262,52 @@ function getHolderCount(holders) {
   return firstValue(holders.count, holders.total, holders.holder_count);
 }
 
+function getSupplyDenominator(dataAttributes, infoAttributes) {
+  const normalized = numberValue(firstValue(dataAttributes.normalized_total_supply, infoAttributes.normalized_total_supply));
+  if (normalized !== null && normalized >= 0) {
+    return {
+      value: normalized,
+      field: dataAttributes.normalized_total_supply !== undefined
+        ? "data.attributes.normalized_total_supply"
+        : "info.attributes.normalized_total_supply",
+    };
+  }
+
+  const rawSupply = numberValue(firstValue(dataAttributes.total_supply, infoAttributes.total_supply));
+  const decimals = numberValue(firstValue(dataAttributes.decimals, infoAttributes.decimals));
+  if (rawSupply !== null && decimals !== null && decimals >= 0) {
+    return {
+      value: rawSupply / (10 ** decimals),
+      field: "total_supply ÷ 10^decimals",
+    };
+  }
+  return null;
+}
+
+function deriveMarkedHolding(percentage, supplyDenominator, priceUsd) {
+  const percent = numberValue(percentage);
+  if (percent === null || !supplyDenominator || supplyDenominator.value === null) return null;
+  const tokenQuantity = supplyDenominator.value * (percent / 100);
+  const price = numberValue(priceUsd);
+  return {
+    tokenQuantity,
+    markedValueUsd: price === null ? null : tokenQuantity * price,
+  };
+}
+
+function markedHoldingDetail(marked, approximate = false) {
+  if (!marked) return "Token quantity and marked value unavailable";
+  const quantity = `${approximate ? "~" : ""}${formatTokenQuantity(marked.tokenQuantity)} tokens`;
+  if (marked.markedValueUsd === null) return `${quantity} · marked value unavailable`;
+  return `${quantity} · ${formatUsd(marked.markedValueUsd)} marked`;
+}
+
+function markedHoldingSentence(marked) {
+  if (!marked) return null;
+  if (marked.markedValueUsd === null) return `${formatTokenQuantity(marked.tokenQuantity)} tokens; the dollar value is unavailable because the current token price was not reported`;
+  return `${formatTokenQuantity(marked.tokenQuantity)} tokens, marked at ${formatUsd(marked.markedValueUsd)} at the current price`;
+}
+
 function getIncludedPools(dataPayload) {
   return (dataPayload && Array.isArray(dataPayload.included) ? dataPayload.included : []).filter(
     (item) => item && item.type === "pool" && item.attributes,
@@ -275,6 +337,8 @@ function getPoolTradingSummary(pools, tokenAddress) {
   let totalSells = 0;
   let totalBuyers = 0;
   let totalSellers = 0;
+  let totalVolumeUsd = 0;
+  let volumeAvailable = false;
   let transactionsAvailable = false;
   const poolSummaries = [];
 
@@ -282,8 +346,13 @@ function getPoolTradingSummary(pools, tokenAddress) {
     const attributes = pool.attributes || {};
     const transactions = attributes.transactions && attributes.transactions.h24;
     const volume = attributes.volume_usd && attributes.volume_usd.h24;
+    const rawVolume = numberValue(volume);
     const direction = getPoolTokenDirection(pool, tokenAddress);
     const rawReserve = numberValue(attributes.reserve_in_usd);
+    if (rawVolume !== null) {
+      totalVolumeUsd += rawVolume;
+      volumeAvailable = true;
+    }
     if (reserve === null && rawReserve !== null) {
       reserve = rawReserve;
       reservePool = attributes.name || attributes.address || pool.id;
@@ -310,7 +379,7 @@ function getPoolTradingSummary(pools, tokenAddress) {
         sells: tokenSells,
         buyers: tokenBuyers,
         sellers: tokenSellers,
-        volumeUsd: numberValue(volume),
+        volumeUsd: rawVolume,
         reserveUsd: rawReserve,
         createdAt: attributes.pool_created_at || null,
       });
@@ -324,6 +393,7 @@ function getPoolTradingSummary(pools, tokenAddress) {
     buys: transactionsAvailable ? totalBuys : null,
     sellers: transactionsAvailable ? totalSellers : null,
     buyers: transactionsAvailable ? totalBuyers : null,
+    volumeUsd: volumeAvailable ? totalVolumeUsd : null,
     poolCount: pools.length,
     poolSummaries,
   };
@@ -347,9 +417,14 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
   const reserveField = tokenReserve !== null ? "data.attributes.total_reserve_in_usd" : "included[].attributes.reserve_in_usd";
   const tokenName = firstValue(infoAttributes.name, dataAttributes.name, "Unknown token");
   const tokenSymbol = firstValue(infoAttributes.symbol, dataAttributes.symbol, "");
+  const tokenPrice = numberValue(firstValue(dataAttributes.price_usd, infoAttributes.price_usd));
+  const supplyDenominator = getSupplyDenominator(dataAttributes, infoAttributes);
+  const holderMarked = deriveMarkedHolding(topTen, supplyDenominator, tokenPrice);
   const mintAuthority = infoAttributes.mint_authority;
   const freezeAuthority = infoAttributes.freeze_authority;
   const developerHolding = infoAttributes.developer_holding_percentage;
+  const developerAddress = infoAttributes.developer_address;
+  const developerMarked = deriveMarkedHolding(developerHolding, supplyDenominator, tokenPrice);
   const honeypot = infoAttributes.is_honeypot;
   const commonLimitations = "This is evidence reported by CoinGecko, not a guarantee about what a token creator or market will do next.";
   const sourceInfo = sourceFor("info");
@@ -458,13 +533,15 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
         freshness: infoFreshness,
         limitations: "The top-10 figure can include exchanges, liquidity pools, burn addresses, or other grouped wallets. It shows concentration, not intent.",
         docsUrl: COINGECKO_INFO_DOCS,
-        supporting: [{ label: "Holder count", value: formatValue(holderCount) }],
+        supporting: [{ label: "Holder count", value: formatNumber(holderCount) }],
       })
     : makeFinding({
         id: "holder-concentration",
         status: "context",
         title: `The top 10 wallets hold about ${formatPercent(topTen)} of the supply.`,
-        summary: "A large share in a few wallets could let one sale push the price down quickly. This shows concentration, not intent.",
+        summary: holderMarked
+          ? `The top 10 reported group is about ${markedHoldingSentence(holderMarked)}. If a large holder sells, the price could fall quickly; this shows concentration, not intent.`
+          : "CoinGecko reports the top-10 share, but the supply or current price needed to estimate token quantity and marked value was unavailable.",
         technical: makeTechnical({
           check: "Top-10 holder concentration",
           value: topTen,
@@ -474,12 +551,20 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           interpretation: "CoinGecko reports the percentage of supply held by the ten largest wallet groups it counted.",
           limitations: "The top-10 figure can include exchanges, liquidity pools, burn addresses, or other grouped wallets. It shows concentration, not intent.",
           docsUrl: COINGECKO_INFO_DOCS,
-          supporting: [{ label: "Holder count", value: formatValue(holderCount) }],
+          supporting: [
+            { label: "Holder count", value: formatNumber(holderCount) },
+            { label: "Supply denominator", value: supplyDenominator ? `${formatTokenQuantity(supplyDenominator.value)} tokens (${supplyDenominator.field})` : "Not reported" },
+            { label: "Current token price", value: formatTokenPrice(tokenPrice) },
+            { label: "Estimated top-10 token quantity", value: holderMarked ? formatTokenQuantity(holderMarked.tokenQuantity) : "Not available" },
+            { label: "Estimated top-10 marked value", value: holderMarked && holderMarked.markedValueUsd !== null ? formatUsd(holderMarked.markedValueUsd) : "Not available" },
+            { label: "Returned token reserve", value: reportedReserve === null ? "Not reported" : formatUsd(reportedReserve) },
+          ],
         }),
+        resultDetail: markedHoldingDetail(holderMarked, true),
       });
 
   const developerNumber = numberValue(developerHolding);
-  const developerFinding = developerNumber === null
+  const developerFinding = developerNumber === null || !hasValue(developerAddress)
     ? unknownFinding({
         id: "developer-holdings",
         title: "We could not confirm how much is held by a known developer address.",
@@ -490,14 +575,17 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
         freshness: infoFreshness,
         limitations: "This is only about the developer address CoinGecko identifies. It cannot identify every wallet controlled by a team or connected person.",
         docsUrl: COINGECKO_INFO_DOCS,
-        supporting: [{ label: "Developer address", value: infoAttributes.developer_address ? shortAddress(infoAttributes.developer_address) : "Not reported" }],
+        value: hasValue(developerHolding) ? developerHolding : null,
+        supporting: [{ label: "Developer address", value: developerAddress ? shortAddress(developerAddress) : "Not reported" }],
       })
     : developerNumber > 0
       ? makeFinding({
           id: "developer-holdings",
           status: "concern",
           title: `A known developer-linked address holds about ${formatPercent(developerNumber)} of the supply.`,
-          summary: "If that known developer-linked address sells a large amount, the price could fall quickly. This is not proof a sale is planned.",
+          summary: developerMarked
+            ? `The identified address is about ${markedHoldingSentence(developerMarked)}. A sale could push the price down; this does not show that a sale is planned.`
+            : "CoinGecko reports a percentage for the identified developer-linked address, but the supply or current price needed to estimate its token quantity and marked value was unavailable.",
           technical: makeTechnical({
             check: "Developer-linked holdings",
             value: developerHolding,
@@ -507,14 +595,23 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
             interpretation: "CoinGecko reports the percentage held by the developer-linked address it identified.",
             limitations: "This is only about the developer address CoinGecko identifies. It cannot identify every wallet controlled by a team or connected person.",
             docsUrl: COINGECKO_INFO_DOCS,
-            supporting: [{ label: "Developer address", value: infoAttributes.developer_address ? shortAddress(infoAttributes.developer_address) : "Not reported" }],
+            supporting: [
+              { label: "Developer address", value: developerAddress ? shortAddress(developerAddress) : "Not reported" },
+              { label: "Supply denominator", value: supplyDenominator ? `${formatTokenQuantity(supplyDenominator.value)} tokens (${supplyDenominator.field})` : "Not reported" },
+              { label: "Current token price", value: formatTokenPrice(tokenPrice) },
+              { label: "Estimated token quantity", value: developerMarked ? formatTokenQuantity(developerMarked.tokenQuantity) : "Not available" },
+              { label: "Estimated marked value", value: developerMarked && developerMarked.markedValueUsd !== null ? formatUsd(developerMarked.markedValueUsd) : "Not available" },
+            ],
           }),
+          resultDetail: markedHoldingDetail(developerMarked),
         })
       : makeFinding({
           id: "developer-holdings",
           status: "clear",
           title: "CoinGecko reports 0% held by its known developer-linked address.",
-          summary: "CoinGecko reports 0% for its known developer-linked address. Other wallets or developer connections may not be included.",
+          summary: developerMarked
+            ? `CoinGecko reports ${markedHoldingSentence(developerMarked)} for its identified developer-linked address. Other wallets or developer connections may not be included.`
+            : "CoinGecko reports 0% for its known developer-linked address, but the supply or current price needed to estimate quantity and marked value was unavailable. Other wallets or developer connections may not be included.",
           technical: makeTechnical({
             check: "Developer-linked holdings",
             value: developerHolding,
@@ -524,8 +621,15 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
             interpretation: "CoinGecko reports no holdings for the developer-linked address it identified.",
             limitations: "This is only about the developer address CoinGecko identifies. It cannot identify every wallet controlled by a team or connected person.",
             docsUrl: COINGECKO_INFO_DOCS,
-            supporting: [{ label: "Developer address", value: infoAttributes.developer_address ? shortAddress(infoAttributes.developer_address) : "Not reported" }],
+            supporting: [
+              { label: "Developer address", value: developerAddress ? shortAddress(developerAddress) : "Not reported" },
+              { label: "Supply denominator", value: supplyDenominator ? `${formatTokenQuantity(supplyDenominator.value)} tokens (${supplyDenominator.field})` : "Not reported" },
+              { label: "Current token price", value: formatTokenPrice(tokenPrice) },
+              { label: "Estimated token quantity", value: developerMarked ? formatTokenQuantity(developerMarked.tokenQuantity) : "Not available" },
+              { label: "Estimated marked value", value: developerMarked && developerMarked.markedValueUsd !== null ? formatUsd(developerMarked.markedValueUsd) : "Not available" },
+            ],
           }),
+          resultDetail: markedHoldingDetail(developerMarked),
         });
 
   const reserveFinding = reportedReserve === null
@@ -545,7 +649,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
         id: "pool-reserves",
         status: "context",
         title: `${reserveLabel}: ${formatUsd(reportedReserve)}.`,
-        summary: "Smaller reserves can make a sale move the price more. This is a snapshot, not a promise of sellability.",
+        summary: `CoinGecko reports ${formatUsd(reportedReserve)} in token-side reserves across ${formatNumber(poolSummary.poolCount)} returned pool${poolSummary.poolCount === 1 ? "" : "s"}. A sale may receive less than the displayed price because this is a changing market snapshot.`,
         technical: makeTechnical({
           check: "Reported trading pool reserves",
           value: reportedReserve,
@@ -558,10 +662,16 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           supporting: [
             { label: "Returned pools", value: formatNumber(poolSummary.poolCount) },
             { label: "Pool used", value: poolSummary.reservePool || "Not reported" },
+            { label: "Top-10 marked value", value: holderMarked && holderMarked.markedValueUsd !== null ? formatUsd(holderMarked.markedValueUsd) : "Not available" },
+            { label: "Reserve comparison", value: holderMarked && holderMarked.markedValueUsd !== null && reportedReserve > 0 ? `Top-10 marked value is ${(holderMarked.markedValueUsd / reportedReserve).toFixed(1)}x the token reserve` : "Not available" },
           ],
         }),
+        resultDetail: `${formatNumber(poolSummary.poolCount)} returned pool${poolSummary.poolCount === 1 ? "" : "s"} · token-side reserve`,
       });
 
+  const activityVolume = poolSummary.volumeUsd !== null
+    ? poolSummary.volumeUsd
+    : numberValue(dataAttributes.volume_usd && dataAttributes.volume_usd.h24);
   const sellFinding = poolSummary.sells === null
     ? unknownFinding({
         id: "recent-selling",
@@ -579,22 +689,24 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
         id: "recent-selling",
         status: "context",
         title: `${formatNumber(poolSummary.sells)} recorded token sells in the last 24 hours.`,
-        summary: "Recorded sales show that others sold recently; they do not guarantee your sale will work or hold its price.",
+        summary: `Across ${formatNumber(poolSummary.poolCount)} returned pool${poolSummary.poolCount === 1 ? "" : "s"}, CoinGecko recorded ${formatNumber(poolSummary.sells)} token sells, ${formatNumber(poolSummary.buys)} token buys and ${formatUsd(activityVolume)} in 24-hour volume. Seller counts can overlap between pools, and recorded trades do not guarantee your sale will work.`,
         technical: makeTechnical({
           check: "Recent recorded selling activity",
           value: poolSummary.sells,
           field: "included[].attributes.transactions.h24.sells",
           source: sourceData,
           freshness: dataFreshness,
-          interpretation: "The number is oriented to the token being checked and summed across the returned top pools.",
-          limitations: "These are recorded trades in the returned pools, not a guarantee that your sale will execute or receive a fair price.",
+          interpretation: "The counts are oriented to the token being checked and summed across the returned top pools. Volume is the sum of the returned pool-level 24-hour volume fields when available.",
+          limitations: "Seller counts are pool-level counts and may include the same wallet in more than one pool. These are recorded trades, not a guarantee that your sale will execute or receive a fair price.",
           docsUrl: COINGECKO_DATA_DOCS,
           supporting: [
             { label: "Recorded token buys", value: formatNumber(poolSummary.buys) },
-            { label: "Distinct sellers", value: formatNumber(poolSummary.sellers) },
-            { label: "24h token volume", value: formatUsd(dataAttributes.volume_usd && dataAttributes.volume_usd.h24) },
+            { label: "Seller counts across pools", value: formatNumber(poolSummary.sellers) },
+            { label: "24h volume across returned pools", value: formatUsd(activityVolume) },
+            { label: "CoinGecko token-wide 24h volume", value: formatUsd(dataAttributes.volume_usd && dataAttributes.volume_usd.h24) },
           ],
         }),
+        resultDetail: `${formatNumber(poolSummary.buys)} buys · ${formatNumber(poolSummary.sellers)} seller counts · ${formatUsd(activityVolume)} volume`,
       });
 
   const restrictionValue = hasValue(honeypot) ? String(honeypot).toLowerCase() : null;
@@ -930,7 +1042,14 @@ async function createPdf(report) {
   const document = await PDFDocument.create();
   const regular = await document.embedFont(StandardFonts.Helvetica);
   const bold = await document.embedFont(StandardFonts.HelveticaBold);
+  const serif = await document.embedFont(StandardFonts.TimesRoman);
+  const serifBold = await document.embedFont(StandardFonts.TimesRomanBold);
   const pages = [];
+  const width = 612;
+  const height = 792;
+  const margin = 48;
+  const bottom = 52;
+  const contentWidth = width - margin * 2;
   const colors = {
     ink: rgb(0.078, 0.141, 0.227),
     soft: rgb(0.325, 0.384, 0.463),
@@ -938,110 +1057,275 @@ async function createPdf(report) {
     amber: rgb(0.55, 0.39, 0.0),
     signal: rgb(0.949, 0.784, 0.294),
     line: rgb(0.847, 0.871, 0.859),
-    paper: rgb(0.961, 0.965, 0.949),
+    paper: rgb(0.984, 0.969, 0.933),
+    cream: rgb(0.996, 0.973, 0.914),
     rust: rgb(0.710, 0.353, 0.251),
+    rustSoft: rgb(0.98, 0.90, 0.86),
+    greenSoft: rgb(0.875, 0.949, 0.914),
+    amberSoft: rgb(1, 0.969, 0.85),
+    unknownSoft: rgb(0.93, 0.941, 0.945),
+    blueSoft: rgb(0.91, 0.949, 0.961),
   };
   let page;
   let y;
-  const margin = 48;
-  const width = 612;
-  const bottom = 46;
+
+  const statusColor = (status) => status === "concern" ? colors.rust : status === "clear" ? colors.green : status === "context" ? colors.amber : colors.soft;
+  const statusFill = (status) => status === "concern" ? colors.rustSoft : status === "clear" ? colors.greenSoft : status === "context" ? colors.amberSoft : colors.unknownSoft;
+  const topicFill = {
+    "selling-restrictions": rgb(1, 0.941, 0.91),
+    "holder-concentration": rgb(1, 0.969, 0.85),
+    "pool-reserves": rgb(0.918, 0.953, 0.937),
+    "recent-selling": rgb(0.914, 0.941, 0.961),
+    "freeze-authority": rgb(0.91, 0.949, 0.957),
+    "mint-authority": rgb(1, 0.961, 0.82),
+    "developer-holdings": rgb(0.961, 0.933, 0.894),
+  };
+
   const createPage = () => {
-    page = document.addPage([width, 792]);
+    page = document.addPage([width, height]);
     pages.push(page);
-    page.drawRectangle({ x: 0, y: 0, width, height: 792, color: rgb(1, 1, 1) });
-    y = 746;
+    page.drawRectangle({ x: 0, y: 0, width, height, color: colors.cream });
+    page.drawLine({ start: { x: margin, y: 35 }, end: { x: width - margin, y: 35 }, thickness: 0.6, color: colors.line });
+    page.drawText("BeforeYouBuy - CoinGecko-powered Solana report", { font: regular, size: 7, color: colors.soft, x: margin, y: 22 });
+    page.drawText(String(pages.length), { font: regular, size: 7, color: colors.soft, x: width - margin - 8, y: 22 });
+    y = height - 48;
   };
-  const ensureSpace = (height) => {
-    if (!page || y - height < bottom) createPage();
+  const ensureSpace = (needed) => {
+    if (!page || y - needed < bottom) createPage();
   };
-  const drawText = (text, options = {}) => {
-    const value = trimPdfText(text, 250);
-    page.drawText(value, { font: options.font || regular, size: options.size || 10, color: options.color || colors.ink, x: options.x || margin, y, lineHeight: options.lineHeight || 14 });
-    y -= options.lineHeight || 14;
+  const wrapMeasured = (value, font, size, maxWidth) => {
+    const words = String(value || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+    const lines = [];
+    let line = "";
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (line && font.widthOfTextAtSize(candidate, size) > maxWidth) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = candidate;
+      }
+    }
+    if (line) lines.push(line);
+    return lines.length ? lines : [""];
   };
-  const drawWrapped = (text, options = {}) => {
+  const drawLines = (lines, options = {}) => {
+    const font = options.font || regular;
     const size = options.size || 10;
-    const lineHeight = options.lineHeight || size * 1.45;
-    const maxChars = options.maxChars || Math.max(45, Math.floor(89 - (size - 9) * 3));
-    const lines = wrapText(trimPdfText(text, 700), maxChars);
-    ensureSpace(lines.length * lineHeight + 3);
+    const lineHeight = options.lineHeight || size * 1.4;
     for (const line of lines) {
-      page.drawText(line, { font: options.font || regular, size, color: options.color || colors.ink, x: options.x || margin, y });
+      page.drawText(trimPdfText(line, 240), { font, size, color: options.color || colors.ink, x: options.x ?? margin, y });
       y -= lineHeight;
     }
+  };
+  const drawText = (value, options = {}) => {
+    const font = options.font || regular;
+    const size = options.size || 10;
+    const lineHeight = options.lineHeight || size * 1.4;
+    ensureSpace(lineHeight + (options.after || 0));
+    page.drawText(trimPdfText(value, options.maxLength || 240), { font, size, color: options.color || colors.ink, x: options.x ?? margin, y });
+    y -= lineHeight + (options.after || 0);
+  };
+  const drawWrapped = (value, options = {}) => {
+    const font = options.font || regular;
+    const size = options.size || 10;
+    const lineHeight = options.lineHeight || size * 1.4;
+    const lines = wrapMeasured(trimPdfText(value, options.maxLength || 720), font, size, options.maxWidth || contentWidth);
+    ensureSpace(lines.length * lineHeight + (options.after || 0));
+    drawLines(lines, { ...options, font, size, lineHeight });
     y -= options.after || 0;
+    return lines.length;
+  };
+  const sectionLabel = (label) => {
+    page.drawText(label, { font: bold, size: 7.5, color: colors.green, x: margin, y });
+    y -= 20;
   };
   const rule = () => {
     page.drawLine({ start: { x: margin, y }, end: { x: width - margin, y }, thickness: 0.7, color: colors.line });
-    y -= 18;
+    y -= 16;
+  };
+  const line = (x1, y1, x2, y2, color = colors.ink, thickness = 1.4) => {
+    page.drawLine({ start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, color, thickness });
+  };
+  const drawTopicIcon = (id, x, iconY, size) => {
+    const fill = topicFill[id] || colors.paper;
+    page.drawRectangle({ x, y: iconY, width: size, height: size, color: fill, borderColor: colors.line, borderWidth: 0.6 });
+    const sx = size / 48;
+    const px = (value) => x + value * sx;
+    const py = (value) => iconY + value * sx;
+    const navy = colors.ink;
+    if (id === "selling-restrictions") {
+      page.drawRectangle({ x: px(11), y: py(8), width: 26 * sx, height: 28 * sx, borderColor: navy, borderWidth: 1.3 });
+      page.drawCircle({ x: px(32), y: py(22), size: 5 * sx, color: colors.signal, borderColor: navy, borderWidth: 1.1 });
+      line(px(32), py(17), px(32), py(13), navy, 1.1);
+    } else if (id === "holder-concentration") {
+      page.drawCircle({ x: px(24), y: py(24), size: 15 * sx, borderColor: navy, borderWidth: 1.3 });
+      page.drawCircle({ x: px(29), y: py(18), size: 8 * sx, color: colors.signal });
+      line(px(24), py(24), px(24), py(9), navy, 1.2);
+      line(px(24), py(24), px(38), py(28), navy, 1.2);
+    } else if (id === "pool-reserves") {
+      page.drawRectangle({ x: px(10), y: py(10), width: 28 * sx, height: 25 * sx, borderColor: navy, borderWidth: 1.3 });
+      line(px(11), py(23), px(17), py(21), colors.signal, 2.1);
+      line(px(17), py(21), px(23), py(24), colors.signal, 2.1);
+      line(px(23), py(24), px(30), py(21), colors.signal, 2.1);
+      line(px(30), py(21), px(37), py(23), colors.signal, 2.1);
+    } else if (id === "recent-selling") {
+      line(px(8), py(17), px(37), py(17), navy, 1.5);
+      line(px(31), py(11), px(37), py(17), colors.signal, 1.8);
+      line(px(37), py(17), px(31), py(23), colors.signal, 1.8);
+      line(px(40), py(31), px(11), py(31), navy, 1.5);
+      line(px(17), py(25), px(11), py(31), colors.signal, 1.8);
+      line(px(11), py(31), px(17), py(37), colors.signal, 1.8);
+    } else if (id === "freeze-authority") {
+      page.drawCircle({ x: px(24), y: py(24), size: 15 * sx, color: colors.blueSoft, borderColor: navy, borderWidth: 1.2 });
+      line(px(24), py(12), px(24), py(36), navy, 1.1);
+      line(px(16), py(18), px(32), py(30), navy, 1.1);
+      line(px(32), py(18), px(16), py(30), navy, 1.1);
+    } else if (id === "mint-authority") {
+      page.drawRectangle({ x: px(15), y: py(12), width: 18 * sx, height: 15 * sx, borderColor: navy, borderWidth: 1.3 });
+      page.drawRectangle({ x: px(12), y: py(9), width: 24 * sx, height: 3 * sx, borderColor: navy, borderWidth: 1.1 });
+      page.drawCircle({ x: px(24), y: py(35), size: 6 * sx, color: colors.signal, borderColor: navy, borderWidth: 1.1 });
+    } else if (id === "developer-holdings") {
+      page.drawCircle({ x: px(18), y: py(34), size: 5 * sx, color: colors.paper, borderColor: navy, borderWidth: 1.1 });
+      page.drawRectangle({ x: px(10), y: py(10), width: 17 * sx, height: 13 * sx, color: colors.blueSoft, borderColor: navy, borderWidth: 1.1 });
+      page.drawCircle({ x: px(34), y: py(19), size: 7 * sx, color: colors.signal, borderColor: navy, borderWidth: 1.1 });
+    }
+  };
+  const measureFindingCard = (finding, cardWidth) => {
+    const result = finding.result || findingResult(finding);
+    const summary = finding.summary || "No plain-English explanation was reported.";
+    const detail = finding.resultDetail || "";
+    const summaryLines = wrapMeasured(summary, regular, 7.4, cardWidth - 24);
+    const resultWidth = bold.widthOfTextAtSize(result, 9.4);
+    const detailWidth = Math.max(72, cardWidth - resultWidth - 28);
+    const detailLines = detail ? wrapMeasured(detail, regular, 6.2, detailWidth) : [];
+    const detailExtra = Math.max(0, detailLines.length - 1) * 7;
+    return {
+      summaryLines,
+      detailLines,
+      cardHeight: Math.max(84, 58 + summaryLines.length * 8.7 + 18 + detailExtra),
+    };
+  };
+  const drawFindingCard = (finding, cardX, cardTop, cardWidth) => {
+    const technical = finding.technical || {};
+    const result = finding.result || findingResult(finding);
+    const question = finding.question || finding.title || "This check is unavailable.";
+    const summary = finding.summary || "No plain-English explanation was reported.";
+    const detail = finding.resultDetail || "";
+    const leftX = cardX + 48;
+    const leftWidth = cardWidth - 62;
+    const questionLines = wrapMeasured(question, bold, 9.2, leftWidth);
+    const measured = measureFindingCard(finding, cardWidth);
+    const { summaryLines, detailLines, cardHeight } = measured;
+    const cardBottom = cardTop - cardHeight;
+    page.drawRectangle({ x: cardX, y: cardBottom, width: cardWidth, height: cardHeight, color: statusFill(finding.status), borderColor: finding.status === "concern" ? colors.rust : colors.line, borderWidth: 0.7 });
+    if (finding.status === "concern") page.drawRectangle({ x: cardX, y: cardBottom, width: 3, height: cardHeight, color: colors.rust });
+    drawTopicIcon(finding.id, cardX + 12, cardTop - 46, 32);
+    page.drawText(finding.technicalLabel || technical.check || "Technical check", { font: regular, size: 6.8, color: colors.soft, x: leftX, y: cardTop - 14 });
+    const status = finding.statusLabel || displayStatus(finding.status);
+    const statusWidth = bold.widthOfTextAtSize(status, 6.8);
+    page.drawText(status, { font: bold, size: 6.8, color: statusColor(finding.status), x: cardX + cardWidth - statusWidth - 12, y: cardTop - 14 });
+    let contentY = cardTop - 26;
+    for (const questionLine of questionLines) {
+      page.drawText(questionLine, { font: bold, size: 9.2, color: colors.ink, x: leftX, y: contentY });
+      contentY -= 11.5;
+    }
+    contentY = cardTop - 57;
+    for (const summaryLine of summaryLines) {
+      page.drawText(summaryLine, { font: regular, size: 7.4, color: colors.soft, x: cardX + 12, y: contentY });
+      contentY -= 8.7;
+    }
+    const resultY = cardBottom + 10 + Math.max(0, detailLines.length - 1) * 7;
+    page.drawText(result, { font: bold, size: 9.4, color: statusColor(finding.status), x: cardX + 12, y: resultY });
+    let detailY = resultY;
+    const resultWidth = bold.widthOfTextAtSize(result, 9.4);
+    for (const detailLine of detailLines) {
+      const detailWidth = regular.widthOfTextAtSize(detailLine, 6.2);
+      page.drawText(detailLine, { font: regular, size: 6.2, color: colors.soft, x: cardX + cardWidth - Math.min(detailWidth, cardWidth - resultWidth - 28) - 12, y: detailY });
+      detailY -= 7;
+    }
+    return cardHeight;
   };
 
   createPage();
-  page.drawRectangle({ x: margin, y: y - 12, width: 13, height: 13, color: colors.signal });
-  page.drawText("BeforeYouBuy", { font: bold, size: 15, color: colors.ink, x: margin + 20, y: y - 10 });
-  y -= 43;
-  drawText("TOKEN CHECK REPORT", { font: bold, size: 8, color: colors.green, lineHeight: 11 });
-  drawText(report.token.name || "Unknown token", { font: bold, size: 24, lineHeight: 29 });
-  drawText(report.token.symbol ? report.token.symbol.toUpperCase() : "Solana token", { size: 11, color: colors.soft, lineHeight: 17 });
-  drawWrapped(`Address: ${report.token.address}`, { size: 8.5, color: colors.soft, maxChars: 100, lineHeight: 12 });
-  drawText(`Checked: ${new Date(report.checkedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`, { size: 8.5, color: colors.soft, lineHeight: 12 });
-  y -= 13;
+  page.drawRectangle({ x: margin, y: y - 11, width: 13, height: 13, color: colors.signal });
+  page.drawText("BeforeYouBuy", { font: bold, size: 15, color: colors.ink, x: margin + 20, y: y - 9 });
+  y -= 40;
+  sectionLabel("TOKEN INSPECTION REPORT");
+  page.drawText(report.token.name || "Unknown token", { font: serifBold, size: 25, color: colors.ink, x: margin, y });
+  y -= 29;
+  drawText(report.token.symbol ? report.token.symbol.toUpperCase() : "Solana token", { font: regular, size: 10, color: colors.soft, lineHeight: 15 });
+  drawWrapped(`Address: ${report.token.address}`, { size: 8.2, color: colors.soft, maxWidth: contentWidth, lineHeight: 11 });
+  drawText(`Checked: ${new Date(report.checkedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`, { size: 8.2, color: colors.soft, lineHeight: 11 });
+  y -= 12;
+
   const findings = flattenReportFindings(report);
   const [headline, headlineSummary] = reportHeadlineForFindings(findings);
-  drawText("REPORT HEADLINE", { font: bold, size: 8, color: colors.green, lineHeight: 12 });
-  drawWrapped(headline, { font: bold, size: 13, maxChars: 76, lineHeight: 17, after: 2 });
-  drawWrapped(headlineSummary, { size: 8.5, color: colors.soft, maxChars: 96, lineHeight: 12, after: 10 });
-  drawText("PLAIN-ENGLISH FINDINGS", { font: bold, size: 8, color: colors.green, lineHeight: 12 });
-
-  for (const finding of findings) {
-    const lineColor = finding.status === "concern" ? colors.rust : finding.status === "clear" ? colors.green : finding.status === "context" ? colors.amber : colors.soft;
-    const technical = finding.technical || {};
-    const result = finding.result || findingResult(finding);
-    ensureSpace(72);
-    page.drawCircle({ x: margin + 4, y: y + 3, size: 3.5, color: lineColor });
-    page.drawText(finding.statusLabel || displayStatus(finding.status), { font: bold, size: 7.5, color: lineColor, x: margin + 16, y });
-    const resultWidth = bold.widthOfTextAtSize(result, 9);
-    page.drawText(result, { font: bold, size: 9, color: lineColor, x: width - margin - resultWidth, y });
-    y -= 13;
-    drawText(finding.technicalLabel || technical.check || "Technical check", { font: bold, size: 7.5, color: colors.soft, lineHeight: 11 });
-    drawWrapped(finding.question || finding.title, { font: bold, size: 10.5, maxChars: 92, lineHeight: 14 });
-    drawWrapped(finding.summary, { size: 8.5, color: colors.soft, maxChars: 96, lineHeight: 12, after: 7 });
+  const headlineLines = wrapMeasured(headline, serifBold, 14, contentWidth - 54);
+  const headlineSummaryLines = wrapMeasured(headlineSummary, regular, 8.5, contentWidth - 54);
+  const headlineHeight = Math.max(74, 28 + headlineLines.length * 16 + headlineSummaryLines.length * 11);
+  ensureSpace(headlineHeight + 25);
+  const headlineTop = y;
+  const headlineBottom = y - headlineHeight;
+  page.drawRectangle({ x: margin, y: headlineBottom, width: contentWidth, height: headlineHeight, color: colors.paper, borderColor: colors.line, borderWidth: 0.8 });
+  page.drawRectangle({ x: margin, y: headlineBottom, width: 4, height: headlineHeight, color: colors.signal });
+  page.drawText("WHAT THIS MEANS FIRST", { font: bold, size: 7.2, color: colors.green, x: margin + 18, y: headlineTop - 17 });
+  let headlineY = headlineTop - 34;
+  for (const headlineLine of headlineLines) {
+    page.drawText(headlineLine, { font: serifBold, size: 14, color: colors.ink, x: margin + 18, y: headlineY });
+    headlineY -= 16;
+  }
+  headlineY -= 1;
+  for (const summaryLine of headlineSummaryLines) {
+    page.drawText(summaryLine, { font: regular, size: 8.5, color: colors.soft, x: margin + 18, y: headlineY });
+    headlineY -= 11;
+  }
+  page.drawCircle({ x: width - margin - 25, y: headlineTop - 31, size: 13, color: colors.blueSoft, borderColor: colors.ink, borderWidth: 1 });
+  line(width - margin - 15, headlineTop - 41, width - margin - 7, headlineTop - 49, colors.signal, 2.4);
+  y = headlineBottom - 16;
+  sectionLabel("SEVEN CHECKS");
+  const cardGap = 12;
+  const cardWidth = (contentWidth - cardGap) / 2;
+  for (let index = 0; index < findings.length; index += 2) {
+    const row = findings.slice(index, index + 2);
+    const rowHeights = row.map((finding) => measureFindingCard(finding, cardWidth).cardHeight);
+    const rowHeight = Math.max(...rowHeights);
+    ensureSpace(rowHeight + 10);
+    const rowTop = y;
+    row.forEach((finding, column) => drawFindingCard(finding, margin + column * (cardWidth + cardGap), rowTop, cardWidth));
+    y = rowTop - rowHeight - 10;
   }
 
-  ensureSpace(90);
+  ensureSpace(80);
   rule();
-  drawText("TECHNICAL EVIDENCE", { font: bold, size: 8, color: colors.green, lineHeight: 12 });
-  drawWrapped("The section below preserves the evidence behind the plain-English explanations. Values are shown as reported by CoinGecko; missing values remain unknown.", { size: 8.5, color: colors.soft, maxChars: 96, lineHeight: 12, after: 9 });
+  sectionLabel("EVIDENCE BEHIND THE CHECKS");
+  drawWrapped("These values are the CoinGecko evidence behind the plain-English report. Estimated holding values are marked at the captured token price; they are not promised sale proceeds. Missing values remain unknown.", { size: 7.8, color: colors.soft, maxWidth: contentWidth, lineHeight: 9.2, after: 5 });
   for (const finding of findings) {
     const tech = finding.technical || {};
-    ensureSpace(77);
-    drawText(`${finding.technicalLabel || tech.check || finding.title}: ${tech.displayValue || "Not reported"}`, { font: bold, size: 8.7, lineHeight: 12 });
-    drawWrapped(`Technical check: ${tech.check || "Not reported"} | API field: ${tech.field || "Not reported"}`, { size: 7.6, color: colors.soft, maxChars: 115, lineHeight: 10 });
-    drawWrapped(`Source: ${tech.source || "CoinGecko"} | Freshness: ${tech.freshness || "Not reported"}`, { size: 7.6, color: colors.soft, maxChars: 115, lineHeight: 10 });
-    if (tech.supporting && tech.supporting.length) {
-      drawWrapped(`Supporting data: ${tech.supporting.map((item) => `${item.label}: ${item.value}`).join("; ")}`, { size: 7.6, color: colors.soft, maxChars: 115, lineHeight: 10 });
-    }
-    drawWrapped(`Interpretation: ${tech.interpretation || "Not reported"}`, { size: 8, maxChars: 108, lineHeight: 11 });
-    drawWrapped(`Limitation: ${tech.limitations || "Not reported"}`, { size: 8, color: colors.soft, maxChars: 108, lineHeight: 11, after: 5 });
+    ensureSpace(64);
+    page.drawText(`${finding.technicalLabel || tech.check || finding.title}: ${tech.displayValue || "Not reported"}`, { font: bold, size: 8.6, color: colors.ink, x: margin, y });
+    y -= 10;
+    drawWrapped(`Technical check: ${tech.check || "Not reported"} | API field: ${tech.field || "Not reported"}`, { size: 6.6, color: colors.soft, maxWidth: contentWidth, lineHeight: 7.2 });
+    drawWrapped(`Source: ${tech.source || "CoinGecko"} | Freshness: ${tech.freshness || "Not reported"}`, { size: 6.6, color: colors.soft, maxWidth: contentWidth, lineHeight: 7.2 });
+    if (tech.supporting && tech.supporting.length) drawWrapped(`Supporting data: ${tech.supporting.map((item) => `${item.label}: ${item.value}`).join("; ")}`, { size: 6.6, color: colors.soft, maxWidth: contentWidth, lineHeight: 7.2 });
+    drawWrapped(`Interpretation: ${tech.interpretation || "Not reported"}`, { size: 6.8, maxWidth: contentWidth, lineHeight: 7.8 });
+    drawWrapped(`Limitation: ${tech.limitations || "Not reported"}`, { size: 6.8, color: colors.soft, maxWidth: contentWidth, lineHeight: 7.8, after: 1 });
   }
 
-  ensureSpace(130);
+  ensureSpace(118);
   rule();
-  drawText("LIMITATIONS", { font: bold, size: 8, color: colors.green, lineHeight: 12 });
-  for (const limitation of report.limitations || []) {
-    drawWrapped(`- ${limitation}`, { size: 8.2, color: colors.soft, maxChars: 104, lineHeight: 11, after: 2 });
-  }
-  ensureSpace(68);
-  drawWrapped("These checks identify specific risks. They do not guarantee that a token is safe, profitable or sellable.", { font: bold, size: 8.3, maxChars: 102, lineHeight: 12, after: 7 });
+  sectionLabel("LIMITATIONS AND NEXT STEP");
+  for (const limitation of report.limitations || []) drawWrapped(`- ${limitation}`, { size: 8, color: colors.soft, maxWidth: contentWidth, lineHeight: 10.5, after: 2 });
+  drawWrapped("These checks identify specific risks. They do not guarantee that a token is safe, profitable or sellable.", { font: bold, size: 8.2, maxWidth: contentWidth, lineHeight: 11, after: 7 });
   const link = report.checkAgainUrl || "";
-  const linkText = "Check this token again: " + link;
+  const linkText = "Check this token again";
   const linkY = y;
-  page.drawText(trimPdfText(linkText, 100), { font: regular, size: 8.2, color: colors.green, x: margin, y });
-  addPdfLink(page, document, linkText, margin, linkY - 2, regular.widthOfTextAtSize(trimPdfText(linkText, 100), 8.2), 12, link);
+  page.drawText(linkText, { font: bold, size: 8.2, color: colors.green, x: margin, y });
+  addPdfLink(page, document, linkText, margin, linkY - 2, bold.widthOfTextAtSize(linkText, 8.2), 12, link);
   y -= 15;
-  page.drawText("Data source: CoinGecko", { font: regular, size: 8, color: colors.soft, x: margin, y });
-  addPdfLink(page, document, "Data source: CoinGecko", margin, y - 2, regular.widthOfTextAtSize("Data source: CoinGecko", 8), 12, COINGECKO_ATTRIBUTION);
+  const attribution = "Data source: CoinGecko";
+  page.drawText(attribution, { font: regular, size: 8, color: colors.soft, x: margin, y });
+  addPdfLink(page, document, attribution, margin, y - 2, regular.widthOfTextAtSize(attribution, 8), 12, COINGECKO_ATTRIBUTION);
 
   return document.save();
 }

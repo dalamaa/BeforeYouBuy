@@ -55,7 +55,10 @@ function makeData(address, overrides = {}) {
       attributes: {
         name: "Fixture Token",
         symbol: "FIX",
+        decimals: 6,
         total_reserve_in_usd: "1000",
+        normalized_total_supply: "1000000",
+        price_usd: "0.5",
         volume_usd: { h24: "1234" },
         last_updated: "2026-12-12T00:00:00Z",
         ...overrides,
@@ -126,6 +129,9 @@ async function main() {
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").technical.displayValue, "6");
     assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").question, "Can someone freeze my tokens?");
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").result, "6 sells in 24h");
+    assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").resultDetail, "~615,000 tokens · $307.50K marked");
+    assert.equal(finding(livePayload.report, "sudden-price-loss", "developer-holdings").resultDetail, "125,000 tokens · $62.50K marked");
+    assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").resultDetail, "8 buys · 3 seller counts · $777.00 volume");
     assert.deepEqual(livePayload.report.counts, { concern: 2, clear: 1, context: 3, unknown: 1 });
     assert.equal(JSON.stringify(livePayload).includes("fixture-key"), false);
 
@@ -170,6 +176,17 @@ async function main() {
     assert.equal(finding(direct, "sudden-price-loss", "holder-concentration").status, "unknown");
     assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").status, "clear");
     assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").technical.displayValue, "0");
+    assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").resultDetail, "0 tokens · $0.00 marked");
+
+    const noPrice = handler._test.makeReport({
+      address: ADDRESS,
+      info: { status: "ok", payload: makeInfo(ADDRESS) },
+      data: { status: "ok", payload: makeData(ADDRESS, { price_usd: null }) },
+      checkedAt: "2026-12-12T00:00:00Z",
+      checkAgainUrl: "https://example.com/?address=test",
+    });
+    assert.equal(finding(noPrice, "sudden-price-loss", "holder-concentration").resultDetail, "~615,000 tokens · marked value unavailable");
+    assert.equal(finding(noPrice, "sudden-price-loss", "developer-holdings").resultDetail, "125,000 tokens · marked value unavailable");
 
     const pdf = await handler._test.createPdf(direct);
     assert.equal(Buffer.from(pdf).subarray(0, 4).toString("ascii"), "%PDF");

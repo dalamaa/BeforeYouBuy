@@ -162,7 +162,10 @@ function renderTechnicalEvidence(finding) {
   const technical = finding.technical || {};
   const docs = technical.docsUrl ? `<a href="${escapeHtml(technical.docsUrl)}" target="_blank" rel="noreferrer">CoinGecko documentation</a>` : "";
   return `<details class="evidence-details">
-    <summary>See evidence</summary>
+    <summary>
+      <span class="details-label details-more">More details</span>
+      <span class="details-label details-hide">Hide details</span>
+    </summary>
     <div class="evidence-content technical-evidence">
       <div class="technical-value"><span>Actual CoinGecko value</span><strong>${escapeHtml(technical.displayValue || "Not reported")}</strong></div>
       <dl class="technical-grid">
@@ -289,6 +292,7 @@ function renderFinding(finding) {
     </div>
     <div class="finding-result ${escapeHtml(finding.status)}">
       <strong>${escapeHtml(findingResult(finding))}</strong>
+      ${finding.resultDetail ? `<span class="finding-result-detail">${escapeHtml(finding.resultDetail)}</span>` : ""}
     </div>
   </article>`;
 }
