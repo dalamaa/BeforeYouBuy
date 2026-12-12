@@ -206,48 +206,91 @@ function findingResult(finding) {
   return finding.technical && finding.technical.displayValue ? finding.technical.displayValue : "Unknown";
 }
 
+function renderInspectorMascot() {
+  return `<svg class="report-inspector-art" viewBox="-1 -1 150 123" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path d="M111 57h29c2.8 0 5 2.2 5 5v43c0 2.8-2.2 5-5 5h-29c-2.8 0-5-2.2-5-5V62c0-2.8 2.2-5 5-5Z" fill="#FBF7EE" stroke="#14243A" stroke-width="2" />
+    <path d="M115 67h20M115 75h20M115 83h14" stroke="#B7C4C5" stroke-width="2" stroke-linecap="round" />
+    <path d="M116 54h18v8h-18v-8Z" fill="#F2C84B" stroke="#14243A" stroke-width="2" />
+    <path d="M42 52c-3 8-3 21 2 30 5 9 15 15 28 15s24-6 29-16c4-8 4-20 0-29H42Z" fill="#F8E8C9" stroke="#14243A" stroke-width="2" />
+    <path d="M45 80c4 8 13 17 27 17 13 0 22-8 28-17-3 15-13 25-28 25-15 0-25-9-27-25Z" fill="#FBF7EE" stroke="#14243A" stroke-width="2" stroke-linejoin="round" />
+    <path d="M52 62c5-4 12-4 17 0M77 60c5-5 12-4 17 1" stroke="#14243A" stroke-width="2" stroke-linecap="round" />
+    <circle cx="61" cy="68" r="8" fill="#E5F0F3" stroke="#14243A" stroke-width="2" />
+    <circle cx="84" cy="68" r="8" fill="#E5F0F3" stroke="#14243A" stroke-width="2" />
+    <path d="M69 68h7M53 68h-4M92 68h4" stroke="#14243A" stroke-width="2" stroke-linecap="round" />
+    <path d="M69 79c4 3 10 3 14 0" stroke="#B55A40" stroke-width="2" stroke-linecap="round" />
+    <path d="M42 52c3-15 1-29 8-39C56 3 67 1 77 7c7 5 12 6 19 1-3 12-10 20-19 26-9 6-14 12-16 20Z" fill="#203B5B" stroke="#FBF7EE" stroke-width="2" stroke-linejoin="round" />
+    <path d="M35 51c-12-3-24 0-31 9 14 7 31 6 47 0 13-5 26-7 39-3 16 5 31 4 43-4-10-10-25-14-39-11-18 4-34 14-48 13-4 0-8-2-11-4Z" fill="#203B5B" stroke="#14243A" stroke-width="2" stroke-linejoin="round" />
+    <path d="M43 37c9-6 18-9 29-8 8 1 15 4 22 8-3 4-7 7-11 9-12-5-24-5-37 1l-7-3 4-7Z" fill="#F2C84B" stroke="#14243A" stroke-width="2" stroke-linejoin="round" />
+    <path d="M12 103c4-9 13-15 24-15 8 0 15 3 20 9l-4 17H9l3-11Z" fill="#2B5073" stroke="#14243A" stroke-width="2" />
+    <g class="mascot-magnifier"><circle cx="121" cy="82" r="15" fill="#E5F0F3" stroke="#F2C84B" stroke-width="4" /><path d="m132 93 15 18" stroke="#F2C84B" stroke-width="5" stroke-linecap="round" /></g>
+  </svg>`;
+}
+
+function findingTopicIcon(id) {
+  const icons = {
+    "selling-restrictions": `<svg viewBox="0 0 48 48" fill="none"><path d="M10 39V12h28v27" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><path d="M7 39h34M15 12V8h18v4" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><path d="M27 30.5a5.5 5.5 0 1 0 11 0v-2a5.5 5.5 0 1 0-11 0v2Z" fill="#F2C84B" stroke="currentColor" stroke-width="2.1"/><path d="M32.5 34v3M32.5 27v4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`,
+    "holder-concentration": `<svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="15" stroke="currentColor" stroke-width="2.3"/><path d="M24 24V9a15 15 0 0 1 14.3 19.5L24 24Z" fill="#F2C84B" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><path d="M24 24 38.3 28.5" stroke="currentColor" stroke-width="2.3"/></svg>`,
+    "pool-reserves": `<svg viewBox="0 0 48 48" fill="none"><path d="M10 14h28v25H10z" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round"/><path d="M10 25c4 3 7-3 11 0s7 3 11 0 7 3 6 0" stroke="#F2C84B" stroke-width="3" stroke-linecap="round"/><path d="M16 9c0-2 2-3 3-5M25 9c0-2 2-3 3-5M34 9c0-2 2-3 3-5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`,
+    "recent-selling": `<svg viewBox="0 0 48 48" fill="none"><path d="M8 17h29M31 11l6 6-6 6M40 31H11M17 25l-6 6 6 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 17h10M30 31h10" stroke="#F2C84B" stroke-width="3.4" stroke-linecap="round"/></svg>`,
+    "freeze-authority": `<svg viewBox="0 0 48 48" fill="none"><path d="m24 8 4 5 6-1-1 6 5 4-5 4 1 6-6-1-4 5-4-5-6 1 1-6-5-4 5-4-1-6 6 1 4-5Z" fill="#DDECF0" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M24 15v18M17 19l14 10M31 19 17 29M15 24h18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`,
+    "mint-authority": `<svg viewBox="0 0 48 48" fill="none"><path d="M13 34h22M16 34V22h16v12M12 39h24" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 22v-5h8v5" stroke="currentColor" stroke-width="2.3"/><circle cx="24" cy="12" r="6" fill="#F2C84B" stroke="currentColor" stroke-width="2.2"/><path d="M24 9v6M21 12h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
+    "developer-holdings": `<svg viewBox="0 0 48 48" fill="none"><circle cx="18" cy="14" r="5" fill="#F8E8C9" stroke="currentColor" stroke-width="2.2"/><path d="M9 31c0-6 4-10 9-10s9 4 9 10v5H9v-5Z" fill="#DDECF0" stroke="currentColor" stroke-width="2.2"/><path d="m28 27 5-5 8 8-5 5-8-8Z" fill="#F2C84B" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M30 25 27 22M38 33l3 3" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>`,
+  };
+  return icons[id] || icons["selling-restrictions"];
+}
+
+function getReportHeadline(findings) {
+  const concern = findings.find((finding) => finding.status === "concern");
+  if (concern) {
+    const messages = {
+      "freeze-authority": ["You may not be able to move or sell these tokens.", "CoinGecko reports an active freeze authority. That capability could stop transfers when you need to move or sell."],
+      "mint-authority": ["The token supply may be able to grow.", "CoinGecko reports an active mint authority. Creating more tokens could make each existing token represent a smaller share."],
+      "selling-restrictions": ["Selling may be restricted.", "CoinGecko reports a selling-restriction indicator. Treat this as a reason to pause and review the evidence before risking money."],
+      "developer-holdings": ["A known developer-linked address could affect the price.", concern.summary || "CoinGecko reports holdings for an identified developer-linked address; this does not prove a sale is planned."],
+    };
+    const message = messages[concern.id] || ["One capability needs your attention.", concern.summary || "CoinGecko reported a finding that may affect your money."];
+    return { label: "Start with this risk", title: message[0], summary: message[1] };
+  }
+  const unknown = findings.find((finding) => finding.status === "unknown");
+  if (unknown) {
+    return {
+      label: "An important question remains",
+      title: "Some information is still missing.",
+      summary: `${unknown.technicalLabel || "One risk check"} is unknown because CoinGecko did not provide enough information. Missing information is not proof that the risk is absent.`,
+    };
+  }
+  return {
+    label: "Market context, not a safety verdict",
+    title: "Review the evidence before you risk your money.",
+    summary: "No capability-level risk was reported by these checks. Market conditions can change, and this report does not guarantee a safe, profitable or sellable token.",
+  };
+}
+
+function renderReportHeadline(findings) {
+  const headline = getReportHeadline(findings);
+  return `<div class="report-headline">
+    <div class="report-headline-copy"><p class="report-headline-label">${escapeHtml(headline.label)}</p><h2>${escapeHtml(headline.title)}</h2><p>${escapeHtml(headline.summary)}</p></div>
+    <div class="report-inspector" aria-hidden="true">${renderInspectorMascot()}</div>
+  </div>`;
+}
+
 function renderFinding(finding) {
   const technical = finding.technical || {};
   const question = finding.question || finding.title || "This check is unavailable.";
   const technicalLabel = finding.technicalLabel || technical.check || "Technical check";
   const statusLabel = finding.statusLabel || "Unknown";
-  return `<article class="finding-row finding-${escapeHtml(finding.status)}">
-    <div class="finding-status-icon ${escapeHtml(finding.status)}" aria-hidden="true">${riskIcon(finding.status)}</div>
-    <div class="finding-copy">
+  return `<article class="finding-card finding-${escapeHtml(finding.status)}">
+    <div class="finding-card-top"><span class="finding-topic-icon topic-${escapeHtml(finding.id)}" aria-hidden="true">${findingTopicIcon(finding.id)}</span><span class="finding-card-status ${escapeHtml(finding.status)}">${riskIcon(finding.status)}<span>${escapeHtml(statusLabel)}</span></span></div>
+    <div class="finding-card-main">
       <p class="finding-technical-label">${escapeHtml(technicalLabel)}</p>
       <h3 class="finding-question">${escapeHtml(question)}</h3>
       <p class="finding-summary">${escapeHtml(finding.summary || "No plain-English explanation was reported.")}</p>
       ${renderTechnicalEvidence(finding)}
     </div>
     <div class="finding-result ${escapeHtml(finding.status)}">
-      <span class="finding-result-status">${escapeHtml(statusLabel)}</span>
       <strong>${escapeHtml(findingResult(finding))}</strong>
     </div>
   </article>`;
-}
-
-function renderFindingSummary(report, findings) {
-  const counts = findings.reduce((summary, finding) => {
-    summary[finding.status] = (summary[finding.status] || 0) + 1;
-    return summary;
-  }, { concern: 0, clear: 0, context: 0, unknown: 0 });
-  const labels = [
-    ["concern", "risk detected"],
-    ["unknown", "unknown"],
-    ["context", "review"],
-    ["clear", "no issue found"],
-  ];
-  const countMarkup = labels
-    .filter(([status]) => counts[status])
-    .map(([status, label]) => `<span class="summary-count ${status}"><strong>${counts[status]}</strong><span>${label}</span></span>`)
-    .join("");
-  return `<div class="report-summary" aria-label="Finding summary">
-    <div>
-      <p class="report-summary-label">Seven checks at a glance</p>
-      <div class="summary-counts">${countMarkup}</div>
-    </div>
-    <p class="report-summary-note">These counts describe individual checks, not an overall safety rating.</p>
-  </div>`;
 }
 
 function renderReport(report) {
@@ -275,9 +318,9 @@ function renderReport(report) {
 
     ${report.partial ? `<div class="report-note partial-note"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><path d="M12 3.5 21 20H3l9-16.5Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" /><path d="M12 9v4.5M12 17.1v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg><p>Some CoinGecko information was unavailable. The affected checks stay unknown instead of being treated as safe.</p></div>` : ""}
 
-    ${renderFindingSummary(report, findings)}
+    ${renderReportHeadline(findings)}
 
-    <div class="report-findings"><div class="finding-list">${findings.map(renderFinding).join("")}</div></div>
+    <div class="report-findings"><div class="finding-card-grid">${findings.map(renderFinding).join("")}</div></div>
 
     <div class="live-limitations">
       <h3>Important limits of this report</h3>

@@ -82,7 +82,7 @@ function displayStatus(status) {
     concern: "Risk detected",
     clear: "No issue found",
     unknown: "Unknown",
-    context: "Review",
+    context: "Market information",
   }[status] || "Unknown";
 }
 
@@ -908,6 +908,24 @@ function flattenReportFindings(report) {
     });
 }
 
+function reportHeadlineForFindings(findings) {
+  const concern = findings.find((finding) => finding.status === "concern");
+  if (concern) {
+    const messages = {
+      "freeze-authority": ["You may not be able to move or sell these tokens.", "CoinGecko reports an active freeze authority. That capability could stop transfers when you need to move or sell."],
+      "mint-authority": ["The token supply may be able to grow.", "CoinGecko reports an active mint authority. Creating more tokens could make each existing token represent a smaller share."],
+      "selling-restrictions": ["Selling may be restricted.", "CoinGecko reports a selling-restriction indicator. Review the evidence before risking money."],
+      "developer-holdings": ["A known developer-linked address could affect the price.", concern.summary || "CoinGecko reports holdings for an identified developer-linked address; this does not prove a sale is planned."],
+    };
+    return messages[concern.id] || ["One capability needs your attention.", concern.summary || "CoinGecko reported a finding that may affect your money."];
+  }
+  const unknown = findings.find((finding) => finding.status === "unknown");
+  if (unknown) {
+    return ["Some information is still missing.", `${unknown.technicalLabel || "One risk check"} is unknown because CoinGecko did not provide enough information. Missing information is not proof that the risk is absent.`];
+  }
+  return ["Review the evidence before you risk your money.", "No capability-level risk was reported by these checks. Market conditions can change, and this report does not guarantee a safe, profitable or sellable token."];
+}
+
 async function createPdf(report) {
   const document = await PDFDocument.create();
   const regular = await document.embedFont(StandardFonts.Helvetica);
@@ -970,19 +988,10 @@ async function createPdf(report) {
   drawText(`Checked: ${new Date(report.checkedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" })} UTC`, { size: 8.5, color: colors.soft, lineHeight: 12 });
   y -= 13;
   const findings = flattenReportFindings(report);
-  const counts = report.counts || findings.reduce((summary, finding) => {
-    summary[finding.status] = (summary[finding.status] || 0) + 1;
-    return summary;
-  }, { concern: 0, clear: 0, context: 0, unknown: 0 });
-  const countText = [
-    counts.concern ? `${counts.concern} risk detected` : "",
-    counts.unknown ? `${counts.unknown} unknown` : "",
-    counts.context ? `${counts.context} review` : "",
-    counts.clear ? `${counts.clear} no issue found` : "",
-  ].filter(Boolean).join("  •  ");
-  drawText("CHECK SUMMARY", { font: bold, size: 8, color: colors.green, lineHeight: 12 });
-  drawWrapped(countText || "No findings reported", { font: bold, size: 11, maxChars: 88, lineHeight: 15, after: 2 });
-  drawWrapped("These counts describe individual checks, not an overall safety rating.", { size: 8.5, color: colors.soft, maxChars: 96, lineHeight: 12, after: 10 });
+  const [headline, headlineSummary] = reportHeadlineForFindings(findings);
+  drawText("REPORT HEADLINE", { font: bold, size: 8, color: colors.green, lineHeight: 12 });
+  drawWrapped(headline, { font: bold, size: 13, maxChars: 76, lineHeight: 17, after: 2 });
+  drawWrapped(headlineSummary, { size: 8.5, color: colors.soft, maxChars: 96, lineHeight: 12, after: 10 });
   drawText("PLAIN-ENGLISH FINDINGS", { font: bold, size: 8, color: colors.green, lineHeight: 12 });
 
   for (const finding of findings) {
