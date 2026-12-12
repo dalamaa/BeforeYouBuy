@@ -6,6 +6,7 @@ const {
   StandardFonts,
   rgb,
 } = require("pdf-lib");
+const { BLUEBERRY_ADDRESS, BLUEBERRY_INFO, BLUEBERRY_DATA } = require("./fixtures/blueberry");
 
 const COINGECKO_BASE_URL = "https://pro-api.coingecko.com/api/v3";
 const COINGECKO_INFO_DOCS = "https://docs.coingecko.com/reference/token-info-contract-address";
@@ -383,16 +384,16 @@ function deriveMarkedHolding(percentage, supplyDenominator, priceUsd) {
 }
 
 function markedHoldingDetail(marked, approximate = false) {
-  if (!marked) return "Token quantity and marked value unavailable";
+  if (!marked) return "Token quantity and estimated dollar value unavailable";
   const quantity = formatReadableTokenQuantity(marked.tokenQuantity, approximate);
-  if (marked.markedValueUsd === null) return `${quantity} · marked value unavailable`;
-  return `${quantity} · ${approximate ? "approximately " : ""}${formatReadableUsd(marked.markedValueUsd)} marked`;
+  if (marked.markedValueUsd === null) return `${quantity} · estimated dollar value unavailable`;
+  return `${quantity} · estimated at ${approximate ? "approximately " : ""}${formatReadableUsd(marked.markedValueUsd)}`;
 }
 
 function markedHoldingSentence(marked) {
   if (!marked) return null;
-  if (marked.markedValueUsd === null) return `${formatReadableTokenQuantity(marked.tokenQuantity, true)}; the dollar value is unavailable because the current token price was not reported`;
-  return `${formatReadableTokenQuantity(marked.tokenQuantity, true)}, marked at approximately ${formatReadableUsd(marked.markedValueUsd)} at the current price`;
+  if (marked.markedValueUsd === null) return `${formatReadableTokenQuantity(marked.tokenQuantity, true)}; the estimated dollar value is unavailable because the current token price was not reported`;
+  return `${formatReadableTokenQuantity(marked.tokenQuantity, true)}, estimated at approximately ${formatReadableUsd(marked.markedValueUsd)} using the reported token price`;
 }
 
 function getIncludedPools(dataPayload) {
@@ -503,7 +504,7 @@ function buildReportTitle({ findings }) {
   });
   for (const finding of orderedConcerns) {
     if (finding.id === "pool-reserves" && reserve) parts.push(`${formatReadableUsd(reserve.technical.value)} in reported reserves`);
-    if (finding.id === "holder-concentration" && holder) parts.push(`${holder.result} of supply in the top 10 wallet groups`);
+    if (finding.id === "holder-concentration" && holder) parts.push(`a small group holds ${holder.result} of the supply`);
     if (finding.id === "developer-holdings" && developer) parts.push(`${developer.result} held by an identified developer-linked address`);
     if (finding.id === "selling-restrictions" && restrictions) parts.push("CoinGecko reports a possible selling restriction");
   }
@@ -577,7 +578,7 @@ function buildReportInterpretation({ findings }) {
 
   const concentration = byId("holder-concentration");
   if (concentration && concentration.status !== "concern" && numberValue(concentration.technical && concentration.technical.value) !== null) {
-    statements.push(`The 10 largest wallet groups hold ${formatPercent(concentration.technical.value)} of the supply. That shows concentration, not intent.`);
+    statements.push(`The 10 largest wallet groups hold ${formatPercent(concentration.technical.value)} of the supply. The wallets may belong to exchanges, trading pools or private owners, so this percentage alone cannot tell us who would sell.`);
   }
 
   const restrictions = byId("selling-restrictions");
@@ -614,31 +615,30 @@ function buildNextSteps({ findings }) {
   const developer = byId("developer-holdings");
   const reserves = byId("pool-reserves");
 
-  if (freeze && freeze.status === "concern") add("Find out who controls the freeze authority and why they can freeze token accounts.");
+  if (freeze && freeze.status === "concern") add("Find out who controls the freeze authority and why they can stop token transfers.");
   if (mint && mint.status === "concern") add("Find out who can create additional tokens and whether new issuance is controlled.");
   if (concentration && numberValue(concentration.technical && concentration.technical.value) !== null) {
-    add("Identify whether the largest wallet groups are exchanges, liquidity pools, burn addresses or private wallets.");
+    add("Find out whether the biggest wallet groups are exchanges, trading pools or private owners. If a few owners sell, the price could fall quickly.");
   }
   if (developer && developer.status === "concern") {
-    add("Check whether the identified developer-linked address is connected to other wallets; this report cannot trace every wallet.");
+    add("Find out whether the identified developer-linked address is connected to other wallets; this report cannot identify every wallet a team may control.");
   }
   if (restrictions && restrictions.status === "concern") {
-    add("Treat the flagged selling restriction as a reason to stop and investigate before committing money.");
+    add("Stop and find out why selling was flagged before committing money.");
   } else if (restrictions && restrictions.status === "unknown") {
-    add("Independently check whether you can sell the token before committing money; this report could not verify it.");
+    add("Selling restrictions were not verified. Do not assume you can sell just because other trades were recorded.");
   }
   if (reserves && numberValue(reserves.technical && reserves.technical.value) !== null) {
-    add(`The report shows ${formatReadableUsd(reserves.technical.value)} in reported reserves; get an actual swap quote for your amount before committing money.`);
+    add(`The report shows ${formatReadableUsd(reserves.technical.value)} in reported trading reserves. This is a changing market snapshot, not the amount you are guaranteed to receive.`);
   } else if (reserves && reserves.status === "unknown") {
-    add("No trading-reserve figure was reported; get an actual swap quote before committing money.");
+    add("No trading-reserve figure was reported, so the available trading money is unknown.");
   }
 
-  const relevant = steps.slice(0, 5);
-  relevant.push("Confirm the token address from its official source, investigate liquidity locks and creator wallet history, and pause if anyone is pressuring you to buy quickly.");
-  return relevant;
+  add("Confirm the token address from an official source, and pause if anyone is pressuring you to buy quickly.");
+  return steps.slice(0, 3);
 }
 
-function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
+function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional = false }) {
   const infoData = info && info.payload && info.payload.data;
   const dataData = data && data.payload && data.payload.data;
   const infoAttributes = (infoData && infoData.attributes) || {};
@@ -802,8 +802,8 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
             : topTenNumber === null
               ? `CoinGecko reports ${formatNumber(holderCount)} holders, but did not report the top-10 share. The available holder count is not enough to identify concentration or common control.`
             : holderMarked
-              ? `The 10 largest wallet groups hold ${markedHoldingSentence(holderMarked)}. A large sale could push the price down.`
-              : "CoinGecko did not report enough supply or price data to estimate the top-10 group's token quantity and marked value.",
+              ? `The 10 largest wallet groups hold ${markedHoldingSentence(holderMarked)}. If one of these large owners sells, the price could fall quickly.`
+              : "CoinGecko did not report enough supply or price data to estimate the top-10 group's token quantity and estimated dollar value.",
         technical: makeTechnical({
           check: "Top-10 holder concentration",
           value: topTen,
@@ -818,7 +818,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
             { label: "Supply denominator", value: supplyDenominator ? `${formatExactTokenQuantity(supplyDenominator.value)} tokens (${supplyDenominator.field})` : "Not reported" },
             { label: "Current token price", value: formatExactUsd(tokenPrice) },
             { label: "Estimated top-10 token quantity", value: holderMarked ? formatExactTokenQuantity(holderMarked.tokenQuantity) : "Not available" },
-            { label: "Estimated top-10 marked value", value: holderMarked && holderMarked.markedValueUsd !== null ? formatExactUsd(holderMarked.markedValueUsd) : "Not available" },
+            { label: "Estimated top-10 dollar value", value: holderMarked && holderMarked.markedValueUsd !== null ? formatExactUsd(holderMarked.markedValueUsd) : "Not available" },
             { label: "Returned token reserve", value: reportedReserve === null ? "Not reported" : formatExactUsd(reportedReserve) },
           ],
           classificationBasis: "BeforeYouBuy screening rule applied to CoinGecko holder data; combining concentration and holder count is an interpretation, not a CoinGecko verdict",
@@ -857,15 +857,15 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
               : "CoinGecko reports 0% held by its known developer-linked address.",
           summary: developerNumber >= SCREENING_RULES.developerHoldingConcernPct
             ? developerMarked
-              ? `The identified address holds ${markedHoldingSentence(developerMarked)}. A sale could push the price down.`
-              : "CoinGecko reported a percentage for the identified developer-linked address, but not enough supply or price data to estimate its quantity and marked value."
+              ? `The identified address holds ${markedHoldingSentence(developerMarked)}. If that address sells, the price could fall quickly.`
+              : "CoinGecko reported a percentage for the identified developer-linked address, but not enough supply or price data to estimate its quantity and estimated dollar value."
             : developerNumber > 0
               ? developerMarked
                 ? `The identified address holds ${markedHoldingSentence(developerMarked)}. This is below the ${SCREENING_RULES.developerHoldingConcernPct}% screening level, but other wallets or developer connections may not be included.`
-                : `CoinGecko reported ${formatPercent(developerNumber)} for the identified developer-linked address, but not enough supply or price data to estimate its quantity and marked value.`
+                : `CoinGecko reported ${formatPercent(developerNumber)} for the identified developer-linked address, but not enough supply or price data to estimate its quantity and dollar value.`
               : developerMarked
                 ? `The identified address holds ${markedHoldingSentence(developerMarked)}. Other wallets or developer connections may not be included.`
-                : "The identified developer-linked address reports 0%, but not enough supply or price data to estimate quantity and marked value. Other wallets or developer connections may not be included.",
+                : "The identified developer-linked address reports 0%, but not enough supply or price data to estimate quantity and dollar value. Other wallets or developer connections may not be included.",
           technical: makeTechnical({
             check: "Developer-linked holdings",
             value: developerHolding,
@@ -880,7 +880,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
               { label: "Supply denominator", value: supplyDenominator ? `${formatExactTokenQuantity(supplyDenominator.value)} tokens (${supplyDenominator.field})` : "Not reported" },
               { label: "Current token price", value: formatExactUsd(tokenPrice) },
               { label: "Estimated token quantity", value: developerMarked ? formatExactTokenQuantity(developerMarked.tokenQuantity) : "Not available" },
-              { label: "Estimated marked value", value: developerMarked && developerMarked.markedValueUsd !== null ? formatExactUsd(developerMarked.markedValueUsd) : "Not available" },
+              { label: "Estimated dollar value", value: developerMarked && developerMarked.markedValueUsd !== null ? formatExactUsd(developerMarked.markedValueUsd) : "Not available" },
             ],
             classificationBasis: "BeforeYouBuy screening rule applied to a CoinGecko-reported developer-linked percentage; it covers only the address CoinGecko identified",
           }),
@@ -924,8 +924,8 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           supporting: [
             { label: "Returned pools", value: formatNumber(poolSummary.poolCount) },
             { label: "Pool used", value: poolSummary.reservePool || "Not reported" },
-            { label: "Top-10 marked value", value: holderMarked && holderMarked.markedValueUsd !== null ? formatExactUsd(holderMarked.markedValueUsd) : "Not available" },
-            { label: "Reserve comparison", value: holderMarked && holderMarked.markedValueUsd !== null && reportedReserve > 0 ? `Top-10 marked value is ${(holderMarked.markedValueUsd / reportedReserve).toFixed(1)}x the token reserve` : "Not available" },
+            { label: "Top-10 estimated dollar value", value: holderMarked && holderMarked.markedValueUsd !== null ? formatExactUsd(holderMarked.markedValueUsd) : "Not available" },
+            { label: "Reserve comparison", value: holderMarked && holderMarked.markedValueUsd !== null && reportedReserve > 0 ? `Top-10 estimated dollar value is ${(holderMarked.markedValueUsd / reportedReserve).toFixed(1)}x the token reserve` : "Not available" },
           ],
           classificationBasis: "BeforeYouBuy reserve screening rule applied to CoinGecko-reported token-side reserve data; this is a market snapshot, not an executable amount",
         }),
@@ -965,12 +965,12 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
           classificationBasis: "CoinGecko-reported market activity; recorded sales are not proof of future sellability",
           supporting: [
             { label: "Recorded token buys", value: formatNumber(poolSummary.buys) },
-            { label: "Seller counts across pools", value: formatNumber(poolSummary.sellers) },
+            { label: "Sellers reported across pools", value: formatNumber(poolSummary.sellers) },
             { label: "24h volume across returned pools", value: formatExactUsd(activityVolume) },
             { label: "CoinGecko token-wide 24h volume", value: formatExactUsd(dataAttributes.volume_usd && dataAttributes.volume_usd.h24) },
           ],
         }),
-        resultDetail: `${formatNumber(poolSummary.buys)} buys · ${formatNumber(poolSummary.sellers)} seller counts · ${formatReadableUsd(activityVolume)} volume`,
+        resultDetail: `${formatNumber(poolSummary.buys)} buys · ${formatNumber(poolSummary.sellers)} sellers reported · ${formatReadableUsd(activityVolume)} volume`,
       });
 
   const restrictionValue = hasValue(honeypot) ? String(honeypot).toLowerCase() : null;
@@ -1084,6 +1084,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
 
   return {
     schemaVersion: 1,
+    isFictional,
     token: {
       address,
       name: tokenName,
@@ -1106,6 +1107,65 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
     nextSteps,
     limitations,
   };
+}
+
+function replaceFictionalLanguage(value) {
+  if (typeof value !== "string") return value;
+  return value
+    .replaceAll("CoinGecko-reported security indicator", "Fictional sample security indicator")
+    .replaceAll("CoinGecko-reported market activity", "Fictional sample market activity")
+    .replaceAll("CoinGecko holder data", "fictional sample holder data")
+    .replaceAll("CoinGecko-reported developer-linked percentage", "fictional sample developer-linked percentage")
+    .replaceAll("CoinGecko-reported token-side reserve data", "fictional sample token-side reserve data")
+    .replaceAll("CoinGecko did not", "The fictional sample did not")
+    .replaceAll("CoinGecko flagged", "The fictional sample flagged")
+    .replaceAll("CoinGecko reports", "The fictional sample reports")
+    .replaceAll("CoinGecko reported", "The fictional sample reported")
+    .replaceAll("CoinGecko recorded", "The fictional sample recorded")
+    .replaceAll("CoinGecko's", "The fictional sample's")
+    .replaceAll("CoinGecko data", "fictional sample data")
+    .replaceAll("CoinGecko returned", "The fictional sample returned")
+    .replaceAll("CoinGecko", "the fictional sample")
+    .replaceAll("not a the fictional sample verdict", "not a provider verdict");
+}
+
+function fictionalizeReport(report) {
+  const fictionalReport = JSON.parse(JSON.stringify(report));
+  const transformFinding = (finding) => {
+    finding.title = replaceFictionalLanguage(finding.title);
+    finding.summary = replaceFictionalLanguage(finding.summary);
+    const technical = finding.technical || {};
+    technical.source = "Fictional sample evidence";
+    technical.interpretation = replaceFictionalLanguage(technical.interpretation);
+    technical.limitations = replaceFictionalLanguage(technical.limitations);
+    technical.classificationBasis = replaceFictionalLanguage(technical.classificationBasis);
+    finding.technical = technical;
+  };
+  fictionalReport.lead.summary = replaceFictionalLanguage(fictionalReport.lead.summary);
+  fictionalReport.lead.interpretation = replaceFictionalLanguage(fictionalReport.lead.interpretation);
+  fictionalReport.sections.forEach((section) => section.findings.forEach(transformFinding));
+  fictionalReport.limitations = [
+    "This fictional report uses invented values to demonstrate how BeforeYouBuy interprets evidence; it is not current market data.",
+    "The fictional top-wallet percentage demonstrates concentration. It does not identify who controls those wallets or what they will do.",
+    "This example does not verify liquidity locking, creator wallet history, or token impersonation.",
+    ...fictionalReport.limitations.filter((item) => !item.includes("CoinGecko data") && !item.startsWith("This report does not verify liquidity locking")),
+  ];
+  fictionalReport.source = {
+    ...fictionalReport.source,
+    name: "Fictional sample evidence",
+  };
+  return fictionalReport;
+}
+
+function makeBlueberrySampleReport(checkedAt = nowIso()) {
+  return fictionalizeReport(makeReport({
+    address: BLUEBERRY_ADDRESS,
+    info: BLUEBERRY_INFO,
+    data: BLUEBERRY_DATA,
+    checkedAt,
+    checkAgainUrl: "/sample-report.html",
+    isFictional: true,
+  }));
 }
 
 async function fetchCoinGecko(path, apiKey) {
@@ -1578,7 +1638,7 @@ async function createPdf(report) {
   ensureSpace(80);
   rule();
   sectionLabel("EVIDENCE BEHIND THE CHECKS");
-  drawWrapped("These values are the CoinGecko evidence behind the plain-English report. Estimated holding values are marked at the captured token price; they are not promised sale proceeds. Missing values remain unknown.", { size: 7.8, color: colors.soft, maxWidth: contentWidth, lineHeight: 9.2, after: 5 });
+  drawWrapped("These values are the CoinGecko evidence behind the plain-English report. Estimated holding values use the captured token price; they are not promised sale proceeds. Missing values remain unknown.", { size: 7.8, color: colors.soft, maxWidth: contentWidth, lineHeight: 9.2, after: 5 });
   for (const finding of findings) {
     const tech = finding.technical || {};
     ensureSpace(64);
@@ -1638,6 +1698,11 @@ async function handler(req, res) {
     }
   }
 
+  if (req.method === "GET" && query.sample === "blueberry") {
+    const report = makeBlueberrySampleReport();
+    return sendJson(res, 200, { report }, { "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600" });
+  }
+
   const requestedAddress = cleanAddress(query.address || query.token || body.address);
   if (!requestedAddress) return reportError(res, 400, "empty");
   if (!isValidSolanaAddress(requestedAddress)) return reportError(res, 400, "invalid");
@@ -1672,8 +1737,10 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports._test = {
   makeReport,
+  makeBlueberrySampleReport,
   createPdf,
   isValidSolanaAddress,
   getPoolTradingSummary,
   SCREENING_RULES,
+  BLUEBERRY_ADDRESS,
 };

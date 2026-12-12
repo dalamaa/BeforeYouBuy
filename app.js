@@ -15,6 +15,7 @@ const downloadPdfButton = document.querySelector("#download-pdf-button");
 const exampleTokenButton = document.querySelector("#try-example-button");
 const inspectorMascot = document.querySelector(".inspector-mascot");
 const mascotStatus = document.querySelector("#mascot-status");
+const isSamplePage = document.body && document.body.dataset.page === "sample-report";
 
 const API_ENDPOINT = "/api/check-token";
 const SOLANA_ADDRESS_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -158,8 +159,9 @@ function renderSupporting(supporting) {
     .join("")}</div>`;
 }
 
-function renderTechnicalEvidence(finding) {
+function renderTechnicalEvidence(finding, report = null) {
   const technical = finding.technical || {};
+  const fictional = Boolean(report && report.isFictional);
   const docs = technical.docsUrl ? `<a href="${escapeHtml(technical.docsUrl)}" target="_blank" rel="noreferrer">CoinGecko documentation</a>` : "";
   return `<details class="evidence-details">
     <summary>
@@ -167,17 +169,18 @@ function renderTechnicalEvidence(finding) {
       <span class="details-label details-hide">Hide details</span>
     </summary>
     <div class="evidence-content technical-evidence">
-      <div class="technical-value"><span>Actual CoinGecko value</span><strong>${escapeHtml(technical.displayValue || "Not reported")}</strong></div>
+      <div class="technical-value"><span>${fictional ? "Illustrative value" : "Actual CoinGecko value"}</span><strong>${escapeHtml(technical.displayValue || "Not reported")}</strong></div>
       <dl class="technical-grid">
         <div><dt>Technical check</dt><dd>${escapeHtml(technical.check || "Not reported")}</dd></div>
         <div><dt>API field</dt><dd>${escapeHtml(technical.field || "Not reported")}</dd></div>
-        <div><dt>Data source</dt><dd>${escapeHtml(technical.source || "CoinGecko")}</dd></div>
+        <div><dt>Data source</dt><dd>${escapeHtml(technical.source || (fictional ? "Fictional sample evidence" : "CoinGecko"))}</dd></div>
         <div><dt>Freshness</dt><dd>${escapeHtml(technical.freshness || "Not reported")}</dd></div>
         <div><dt>Classification basis</dt><dd>${escapeHtml(technical.classificationBasis || "CoinGecko-reported evidence")}</dd></div>
       </dl>
       ${renderSupporting(technical.supporting)}
       <p><span>Interpretation</span>${escapeHtml(technical.interpretation || "Not reported")}</p>
       <p><span>Limitation</span>${escapeHtml(technical.limitations || "Not reported")}</p>
+      ${fictional ? `<p><span>Evidence label</span>Fictional sample evidence only. These values demonstrate the report logic and were not supplied by CoinGecko.</p>` : ""}
       ${docs}
     </div>
   </details>`;
@@ -262,7 +265,7 @@ function renderReportHeadline(report, findings) {
   </div>`;
 }
 
-function renderFinding(finding) {
+function renderFinding(finding, report = null) {
   const technical = finding.technical || {};
   const question = finding.question || finding.title || "This check is unavailable.";
   const technicalLabel = finding.technicalLabel || technical.check || "Technical check";
@@ -274,7 +277,7 @@ function renderFinding(finding) {
       <p class="finding-technical-label">${escapeHtml(technicalLabel)}</p>
       <h3 class="finding-question">${escapeHtml(question)}</h3>
       <p class="finding-summary">${escapeHtml(finding.summary || "No plain-English explanation was reported.")}</p>
-      ${renderTechnicalEvidence(finding)}
+      ${renderTechnicalEvidence(finding, report)}
     </div>
     <div class="finding-result ${escapeHtml(statusTone)}">
       <strong>${escapeHtml(findingResult(finding))}</strong>
@@ -284,25 +287,27 @@ function renderFinding(finding) {
 }
 
 function renderReport(report) {
+  const fictional = Boolean(report.isFictional);
   const tokenName = report.token.name || "Unknown token";
   const tokenSymbol = report.token.symbol ? ` <span>${escapeHtml(report.token.symbol.toUpperCase())}</span>` : "";
   const avatar = escapeHtml(tokenName.slice(0, 1).toUpperCase());
   const limitations = (report.limitations || []).map((item) => `<li>${escapeHtml(item)}</li>`).join("");
   const findings = flattenFindings(report);
 
-  liveContent.innerHTML = `<div class="report-board live-report-board" aria-label="Live token risk report">
+  liveContent.innerHTML = `<div class="report-board live-report-board${fictional ? " fictional-report-board" : ""}" aria-label="${fictional ? "Fictional illustrative token risk report" : "Live token risk report"}">
+    ${fictional ? `<span class="sample-stamp" aria-hidden="true">SAMPLE</span>` : ""}
     <div class="report-topline">
       <div class="token-identity">
         <div class="token-avatar" aria-hidden="true">${avatar}</div>
         <div>
-          <p class="report-label">Live report</p>
+          <p class="report-label">${fictional ? "Fictional illustrative report" : "Live report"}</p>
           <h3>${escapeHtml(tokenName)}${tokenSymbol}</h3>
-          <p class="token-address">${escapeHtml(report.token.address)}</p>
+          ${fictional ? `<p class="token-address">Fictional fixture · no live address</p>` : `<p class="token-address">${escapeHtml(report.token.address)}</p>`}
         </div>
       </div>
       <div class="report-meta">
-        <span class="sample-pill live-pill">CoinGecko data</span>
-        <span class="freshness">Checked ${escapeHtml(formatDate(report.checkedAt))}</span>
+        <span class="sample-pill ${fictional ? "sample-pill-fictional" : "live-pill"}">${fictional ? "Fictional sample" : "CoinGecko data"}</span>
+        <span class="freshness">${fictional ? "Illustrative values" : `Checked ${escapeHtml(formatDate(report.checkedAt))}`}</span>
       </div>
     </div>
 
@@ -312,7 +317,7 @@ function renderReport(report) {
 
     ${report.educationalNote ? `<aside class="report-education-note" role="note"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.6" /><path d="M12 10.2v5.1M12 7.7v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg><p><strong>Recognize the name or image?</strong> ${escapeHtml(report.educationalNote.replace("Recognize the name or image? ", ""))}</p></aside>` : ""}
 
-    <div class="report-findings"><div class="finding-card-grid">${findings.map(renderFinding).join("")}</div></div>
+    <div class="report-findings"><div class="finding-card-grid">${findings.map((finding) => renderFinding(finding, report)).join("")}</div></div>
 
     <div class="before-buy-section">
       <h3>Before you buy</h3>
@@ -325,14 +330,14 @@ function renderReport(report) {
     </div>
     <div class="report-bottom">
       <p class="report-disclaimer">These checks identify specific risks. They do not guarantee that a token is safe, profitable or sellable.</p>
-      <a class="source-link" href="${escapeHtml(report.source.attributionUrl)}" target="_blank" rel="noreferrer">Powered by CoinGecko</a>
+      ${fictional ? `<span class="source-link fictional-source-link">Fictional sample evidence · No live data</span>` : `<a class="source-link" href="${escapeHtml(report.source.attributionUrl)}" target="_blank" rel="noreferrer">Powered by CoinGecko</a>`}
     </div>
   </div>`;
 }
 
 function showReportError(message, { code = "temporary", shouldScroll = true } = {}) {
   liveShell.hidden = false;
-  reportActions.hidden = true;
+  if (reportActions) reportActions.hidden = true;
   liveStatus.textContent = "Live check result";
   liveContent.innerHTML = `<div class="report-error" role="alert"><div class="risk-mark unknown-mark" aria-hidden="true">${riskIcon("unknown")}</div><div><h3>${escapeHtml(ERROR_HEADINGS[code] || ERROR_HEADINGS.temporary)}</h3><p>${escapeHtml(message)}</p></div></div>`;
   if (shouldScroll) scrollToReport();
@@ -469,34 +474,55 @@ async function loadReport(address, { updateUrl = true, shouldScroll = true } = {
   }
 }
 
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
-  loadReport(input.value);
-});
-
-input.addEventListener("input", () => {
-  if (error.textContent) setError("");
-});
-
-exampleTokenButton.addEventListener("click", () => {
-  input.value = EXAMPLE_TOKEN_ADDRESS;
-  loadReport(EXAMPLE_TOKEN_ADDRESS);
-});
-
-nativeShareButton.addEventListener("click", shareActiveReport);
-copyReportButton.addEventListener("click", copyActiveReportLink);
-downloadPdfButton.addEventListener("click", downloadActivePdf);
-
-window.addEventListener("popstate", () => {
-  const address = new URL(window.location.href).searchParams.get("address");
-  if (address) {
-    input.value = address;
-    loadReport(address, { updateUrl: false });
+async function loadSampleReport() {
+  liveShell.hidden = false;
+  liveStatus.textContent = "Illustrative report generated from a fictional fixture.";
+  liveContent.innerHTML = `<div class="report-loading" role="status"><span class="loading-spinner" aria-hidden="true"></span><p>Preparing the illustrative report.</p></div>`;
+  try {
+    const response = await fetch(`${API_ENDPOINT}?sample=blueberry`, { headers: { Accept: "application/json" } });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.report || !payload.report.isFictional) throw new Error("The illustrative report could not be loaded.");
+    activeReport = payload.report;
+    renderReport(activeReport);
+    liveStatus.textContent = "Fictional illustrative report";
+  } catch (sampleError) {
+    activeReport = null;
+    showReportError(sampleError.message, { shouldScroll: false });
   }
-});
+}
 
-const initialAddress = new URL(window.location.href).searchParams.get("address");
-if (initialAddress) {
-  input.value = initialAddress;
-  loadReport(initialAddress, { updateUrl: false, shouldScroll: false });
+if (isSamplePage) {
+  loadSampleReport();
+} else {
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    loadReport(input.value);
+  });
+
+  input.addEventListener("input", () => {
+    if (error.textContent) setError("");
+  });
+
+  exampleTokenButton.addEventListener("click", () => {
+    input.value = EXAMPLE_TOKEN_ADDRESS;
+    loadReport(EXAMPLE_TOKEN_ADDRESS);
+  });
+
+  nativeShareButton.addEventListener("click", shareActiveReport);
+  copyReportButton.addEventListener("click", copyActiveReportLink);
+  downloadPdfButton.addEventListener("click", downloadActivePdf);
+
+  window.addEventListener("popstate", () => {
+    const address = new URL(window.location.href).searchParams.get("address");
+    if (address) {
+      input.value = address;
+      loadReport(address, { updateUrl: false });
+    }
+  });
+
+  const initialAddress = new URL(window.location.href).searchParams.get("address");
+  if (initialAddress) {
+    input.value = initialAddress;
+    loadReport(initialAddress, { updateUrl: false, shouldScroll: false });
+  }
 }

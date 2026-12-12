@@ -147,16 +147,16 @@ async function main() {
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").technical.displayValue, "6");
     assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").question, "Can someone freeze my tokens?");
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").result, "6 sells in 24h");
-    assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").resultDetail, "approximately 615.0 thousand tokens · approximately $307.50 thousand marked");
-    assert.equal(finding(livePayload.report, "sudden-price-loss", "developer-holdings").resultDetail, "125.0 thousand tokens · $62.50 thousand marked");
-    assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").resultDetail, "8 buys · 3 seller counts · $777.00 volume");
+    assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").resultDetail, "approximately 615.0 thousand tokens · estimated at approximately $307.50 thousand");
+    assert.equal(finding(livePayload.report, "sudden-price-loss", "developer-holdings").resultDetail, "125.0 thousand tokens · estimated at $62.50 thousand");
+    assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").resultDetail, "8 buys · 3 sellers reported · $777.00 volume");
     assert.equal(livePayload.report.lead.label, "Your report summary");
-    assert.equal(livePayload.report.lead.title, "61.50% of supply in the top 10 wallet groups; 12.50% reported held by an identified developer-linked address.");
+    assert.equal(livePayload.report.lead.title, "A small group holds 61.50% of the supply; 12.50% reported held by an identified developer-linked address.");
     assert.match(livePayload.report.lead.summary, /active mint authority/);
     assert.match(livePayload.report.lead.interpretation, /active mint authority/);
     assert.ok(livePayload.report.nextSteps.some((step) => step.includes("create additional tokens")));
-    assert.ok(livePayload.report.nextSteps.some((step) => step.includes("largest wallet groups")));
-    assert.ok(livePayload.report.nextSteps.some((step) => step.includes("swap quote")));
+    assert.ok(livePayload.report.nextSteps.some((step) => step.includes("biggest wallet groups")));
+    assert.equal(livePayload.report.nextSteps.length, 3);
     assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").statusLabel, "Disabled");
     assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").statusTone, "clear");
     assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").statusLabel, "Risk detected");
@@ -165,6 +165,22 @@ async function main() {
     assert.equal(finding(livePayload.report, "getting-money-back", "selling-restrictions").statusLabel, "Not verified");
     assert.deepEqual(livePayload.report.counts, { concern: 4, clear: 1, context: 1, unknown: 1 });
     assert.equal(JSON.stringify(livePayload).includes("fixture-key"), false);
+
+    const apiCallCountBeforeSample = calls.length;
+    const sample = await call({ method: "GET", url: "/api/check-token?sample=blueberry", headers: { host: "localhost:3000" } });
+    assert.equal(sample.statusCode, 200);
+    const sampleReport = jsonBody(sample).report;
+    assert.equal(calls.length, apiCallCountBeforeSample, "fictional sample must not call CoinGecko");
+    assert.equal(sampleReport.isFictional, true);
+    assert.equal(finding(sampleReport, "sudden-price-loss", "holder-concentration").status, "concern");
+    assert.equal(finding(sampleReport, "sudden-price-loss", "holder-concentration").result, "78%");
+    assert.equal(sampleReport.lead.title, "A small group holds 78% of the supply.");
+    assert.equal(sampleReport.nextSteps.length, 3);
+    assert.equal(finding(sampleReport, "sudden-price-loss", "holder-concentration").technical.source, "Fictional sample evidence");
+    assert.match(sampleReport.limitations[0], /fictional report/i);
+    assert.doesNotMatch(JSON.stringify(sampleReport), /Actual CoinGecko value/);
+    assert.doesNotMatch(JSON.stringify(sampleReport), /CoinGecko (recorded|reported|reports|flagged)/);
+    assert.doesNotMatch(JSON.stringify(sampleReport), /marked value|seller counts/);
 
     delete process.env.COINGECKO_API_KEY;
     const missingConfig = await call({ method: "GET", url: `/api/check-token?address=${OTHER_ADDRESS}`, headers: { host: "localhost:3000" } });
@@ -208,7 +224,7 @@ async function main() {
     assert.equal(finding(direct, "sudden-price-loss", "holder-concentration").concernLevel, "heightened");
     assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").status, "clear");
     assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").technical.displayValue, "0");
-    assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").resultDetail, "0 tokens · $0.00 marked");
+    assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").resultDetail, "0 tokens · estimated at $0.00");
     assert.equal(direct.educationalNote, null);
 
     const lowHoldersWithoutConcentration = handler._test.makeReport({
@@ -248,8 +264,8 @@ async function main() {
       checkedAt: "2026-12-12T00:00:00Z",
       checkAgainUrl: "https://example.com/?address=test",
     });
-    assert.equal(finding(noPrice, "sudden-price-loss", "holder-concentration").resultDetail, "approximately 615.0 thousand tokens · marked value unavailable");
-    assert.equal(finding(noPrice, "sudden-price-loss", "developer-holdings").resultDetail, "125.0 thousand tokens · marked value unavailable");
+    assert.equal(finding(noPrice, "sudden-price-loss", "holder-concentration").resultDetail, "approximately 615.0 thousand tokens · estimated dollar value unavailable");
+    assert.equal(finding(noPrice, "sudden-price-loss", "developer-holdings").resultDetail, "125.0 thousand tokens · estimated dollar value unavailable");
 
     const smallMarket = handler._test.makeReport({
       address: ADDRESS,
