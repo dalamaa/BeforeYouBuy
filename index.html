@@ -36,10 +36,11 @@
       <main id="top">
         <section class="hero" aria-labelledby="hero-title">
           <div class="hero-copy">
-            <p class="eyebrow">A calmer way to check crypto</p>
+            <p class="eyebrow">Crypto risk checks for everyone</p>
             <h1 id="hero-title">Check the token before you risk your money.</h1>
             <p class="hero-summary">
-              Like a vehicle history check, but for crypto tokens. Understand what could go wrong before buying — no crypto expertise needed.
+              <span class="hero-analogy">Like a vehicle history check, but for crypto tokens.</span>
+              <span>Understand what could go wrong before buying — no crypto expertise needed.</span>
             </p>
 
             <div class="reassurance-list" aria-label="BeforeYouBuy benefits">
@@ -67,11 +68,11 @@
           <div class="check-card" id="check-form">
             <div class="card-kicker">
               <span class="kicker-dot" aria-hidden="true"></span>
-              Start with the link you were sent
+              Start with the address
             </div>
             <h2>Paste the token address.</h2>
             <p class="card-intro">
-              We’ll translate the important details into a report about your money — not a wall of crypto terms.
+              Find out what could happen to your money before you buy.
             </p>
 
             <form id="token-form" novalidate>
@@ -100,6 +101,10 @@
                   <path d="M4 10h11m-4.5-4.5L15 10l-4.5 4.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
               </button>
+              <button class="example-button" type="button" id="try-example-button">
+                Try an example token
+              </button>
+              <p class="example-note">Runs a live check on a real indexed token. It is not a recommendation to buy.</p>
             </form>
 
             <details class="address-help">
@@ -121,6 +126,7 @@
               </span>
               <span>No account or wallet connection required.</span>
             </div>
+            <p class="card-attribution">Powered by CoinGecko <span aria-hidden="true">·</span> Built for Solana</p>
           </div>
         </section>
 
@@ -159,6 +165,18 @@
               BeforeYouBuy leads with the consequence. The technical details are there when you want to look closer.
             </p>
           </div>
+
+          <details class="methodology-details">
+            <summary>
+              <span class="summary-icon" aria-hidden="true">i</span>
+              What we check and what we can’t
+            </summary>
+            <div class="methodology-content">
+              <p>CoinGecko provides signals about token controls, wallet concentration, developer-linked holdings, trading reserves, recent recorded sells and possible selling restrictions.</p>
+              <p>We translate those signals into what they could mean for your money. There is no overall safety score: a token can have one reassuring signal and a serious unanswered question at the same time.</p>
+              <p>Missing information stays unknown, not safe. This report does not verify liquidity locking, creator wallet history or token impersonation, and recorded selling activity does not guarantee that you can sell later.</p>
+            </div>
+          </details>
 
           <div class="live-report-shell" id="live-report-shell" hidden>
             <div class="live-report-header">

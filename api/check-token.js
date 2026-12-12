@@ -86,6 +86,11 @@ function displayStatus(status) {
   }[status] || "Not enough information";
 }
 
+function sortFindings(findings) {
+  const priority = { concern: 0, context: 1, unknown: 2, clear: 3 };
+  return [...findings].sort((left, right) => (priority[left.status] ?? 2) - (priority[right.status] ?? 2));
+}
+
 function makeTechnical({
   check,
   value,
@@ -576,19 +581,19 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl }) {
       id: "getting-money-back",
       title: "Could I struggle to get my money back?",
       intro: "Selling depends on other people trading with you, the amount available in the pool, and whether the token lets transfers happen.",
-      findings: [reserveFinding, sellFinding, restrictionsFinding],
+      findings: sortFindings([reserveFinding, sellFinding, restrictionsFinding]),
     },
     {
       id: "sudden-price-loss",
       title: "Could my money lose value suddenly?",
       intro: "A token can fall quickly when supply is concentrated or when a large holder sells. These findings show exposure, not intent.",
-      findings: [concentrationFinding, developerFinding, mintFinding],
+      findings: sortFindings([concentrationFinding, developerFinding, mintFinding]),
     },
     {
       id: "control-over-tokens",
       title: "Could someone control my tokens?",
       intro: "Some token settings can let an authority stop transfers. We show when CoinGecko confirms, does not confirm, or does not report that control.",
-      findings: [freezeFinding],
+      findings: sortFindings([freezeFinding]),
     },
   ];
 

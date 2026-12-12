@@ -13,9 +13,11 @@ const nativeShareButton = document.querySelector("#native-share-button");
 const copyReportButton = document.querySelector("#copy-report-link");
 const downloadPdfButton = document.querySelector("#download-pdf-button");
 const exampleShareButton = document.querySelector("#example-share-button");
+const exampleTokenButton = document.querySelector("#try-example-button");
 
 const API_ENDPOINT = "/api/check-token";
 const SOLANA_ADDRESS_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const EXAMPLE_TOKEN_ADDRESS = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
 let activeReport = null;
 let toastTimer;
 
@@ -43,6 +45,7 @@ function setError(message) {
 function setLoading(isLoading) {
   button.classList.toggle("is-loading", isLoading);
   button.disabled = isLoading;
+  exampleTokenButton.disabled = isLoading;
   if (isLoading) {
     button.setAttribute("aria-disabled", "true");
     button.querySelector(".button-label").textContent = "Checking CoinGecko";
@@ -110,7 +113,7 @@ function renderTechnicalEvidence(finding) {
 }
 
 function renderFinding(finding) {
-  return `<article class="finding-row">
+  return `<article class="finding-row finding-${escapeHtml(finding.status)}">
     <div class="finding-status ${escapeHtml(finding.status)}" aria-label="${escapeHtml(finding.statusLabel)}"></div>
     <div class="finding-copy">
       <p class="finding-status-label ${escapeHtml(finding.status)}">${escapeHtml(finding.statusLabel)}</p>
@@ -122,10 +125,12 @@ function renderFinding(finding) {
 }
 
 function renderSection(section) {
+  const priority = { concern: 0, context: 1, unknown: 2, clear: 3 };
+  const findings = [...(section.findings || [])].sort((left, right) => (priority[left.status] ?? 2) - (priority[right.status] ?? 2));
   return `<section class="live-report-section" aria-labelledby="section-${escapeHtml(section.id)}">
     <h3 id="section-${escapeHtml(section.id)}">${escapeHtml(section.title)}</h3>
     <p class="section-intro">${escapeHtml(section.intro)}</p>
-    <div class="finding-list">${(section.findings || []).map(renderFinding).join("")}</div>
+    <div class="finding-list">${findings.map(renderFinding).join("")}</div>
   </section>`;
 }
 
@@ -302,6 +307,11 @@ form.addEventListener("submit", (event) => {
 
 input.addEventListener("input", () => {
   if (error.textContent) setError("");
+});
+
+exampleTokenButton.addEventListener("click", () => {
+  input.value = EXAMPLE_TOKEN_ADDRESS;
+  loadReport(EXAMPLE_TOKEN_ADDRESS);
 });
 
 nativeShareButton.addEventListener("click", shareActiveReport);

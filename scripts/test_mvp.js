@@ -92,6 +92,10 @@ function jsonBody(res) {
   return JSON.parse(Buffer.isBuffer(res.body) ? res.body.toString("utf8") : res.body);
 }
 
+function finding(report, sectionId, findingId) {
+  return report.sections.find((section) => section.id === sectionId).findings.find((item) => item.id === findingId);
+}
+
 async function main() {
   const originalFetch = global.fetch;
   const originalKey = process.env.COINGECKO_API_KEY;
@@ -117,9 +121,9 @@ async function main() {
     assert.equal(calls.length, 2);
     assert.equal(livePayload.report.token.address, ADDRESS);
     assert.equal(livePayload.report.checkAgainUrl.includes(`address=${ADDRESS}`), true, "share URL should contain the public token address");
-    assert.equal(livePayload.report.sections[1].findings[2].status, "concern");
-    assert.equal(livePayload.report.sections[2].findings[0].status, "clear");
-    assert.equal(livePayload.report.sections[0].findings[1].technical.displayValue, "6");
+    assert.equal(finding(livePayload.report, "sudden-price-loss", "mint-authority").status, "concern");
+    assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").status, "clear");
+    assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").technical.displayValue, "6");
     assert.equal(JSON.stringify(livePayload).includes("fixture-key"), false);
 
     delete process.env.COINGECKO_API_KEY;
@@ -150,8 +154,8 @@ async function main() {
     assert.equal(partial.statusCode, 200);
     const partialPayload = jsonBody(partial).report;
     assert.equal(partialPayload.partial, true);
-    assert.equal(partialPayload.sections[1].findings[0].status, "unknown");
-    assert.equal(partialPayload.sections[1].findings[1].status, "unknown");
+    assert.equal(finding(partialPayload, "sudden-price-loss", "developer-holdings").status, "unknown");
+    assert.equal(finding(partialPayload, "sudden-price-loss", "holder-concentration").status, "unknown");
 
     const direct = handler._test.makeReport({
       address: ADDRESS,
@@ -160,9 +164,9 @@ async function main() {
       checkedAt: "2026-12-12T00:00:00Z",
       checkAgainUrl: "https://example.com/?address=test",
     });
-    assert.equal(direct.sections[1].findings[0].status, "unknown");
-    assert.equal(direct.sections[1].findings[1].status, "clear");
-    assert.equal(direct.sections[1].findings[1].technical.displayValue, "0");
+    assert.equal(finding(direct, "sudden-price-loss", "holder-concentration").status, "unknown");
+    assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").status, "clear");
+    assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").technical.displayValue, "0");
 
     const pdf = await handler._test.createPdf(direct);
     assert.equal(Buffer.from(pdf).subarray(0, 4).toString("ascii"), "%PDF");

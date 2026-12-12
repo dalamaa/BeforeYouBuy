@@ -145,13 +145,14 @@ main,
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1.02fr) minmax(390px, 0.98fr);
-  align-items: center;
-  gap: clamp(48px, 8vw, 120px);
-  padding: clamp(66px, 10vw, 126px) 0 108px;
+  align-items: start;
+  gap: clamp(44px, 6vw, 84px);
+  padding: 28px 0 56px;
 }
 
 .hero-copy {
-  max-width: 590px;
+  max-width: 620px;
+  min-width: 0;
 }
 
 .eyebrow,
@@ -198,20 +199,30 @@ h4 {
 }
 
 h1 {
-  max-width: 12ch;
+  max-width: 14ch;
   margin: 22px 0 23px;
-  font-size: clamp(3.7rem, 7vw, 6.25rem);
+  font-size: clamp(3rem, 5vw, 4.8rem);
   font-weight: 600;
-  line-height: 0.97;
+  line-height: 1;
   text-wrap: balance;
 }
 
 .hero-summary {
   max-width: 51ch;
-  margin-bottom: 30px;
+  margin-bottom: 24px;
   color: var(--ink-soft);
-  font-size: clamp(1.02rem, 1.3vw, 1.16rem);
+  font-size: clamp(1.04rem, 1.25vw, 1.14rem);
   line-height: 1.62;
+}
+
+.hero-summary span {
+  display: block;
+}
+
+.hero-analogy {
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .reassurance-list {
@@ -237,7 +248,8 @@ h1 {
 
 .check-card {
   position: relative;
-  padding: clamp(30px, 4vw, 46px);
+  min-width: 0;
+  padding: clamp(27px, 2.5vw, 30px);
   border-radius: var(--radius-lg);
   background: var(--navy);
   box-shadow: var(--shadow);
@@ -260,7 +272,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 26px;
+  margin-bottom: 15px;
   color: #b9d8d0;
 }
 
@@ -273,16 +285,16 @@ h1 {
 
 .check-card h2 {
   position: relative;
-  max-width: 11ch;
-  margin-bottom: 13px;
-  font-size: clamp(2rem, 3.3vw, 3rem);
+  max-width: 12ch;
+  margin-bottom: 11px;
+  font-size: clamp(1.95rem, 3vw, 2.7rem);
   font-weight: 600;
   line-height: 1.02;
 }
 
 .card-intro {
   max-width: 39ch;
-  margin-bottom: 29px;
+  margin-bottom: 17px;
   color: #c4ced8;
   font-size: 0.94rem;
 }
@@ -336,8 +348,8 @@ h1 {
 }
 
 .field-hint {
-  min-height: 44px;
-  margin: 10px 0 18px;
+  min-height: 0;
+  margin: 8px 0 11px;
   color: #aebdca;
   font-size: 0.76rem;
   line-height: 1.45;
@@ -372,6 +384,40 @@ h1 {
   color: var(--ink);
 }
 
+.example-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  border: 1px solid #688097;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--white);
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.example-button:hover {
+  border-color: #9fb2c2;
+  background: #2b4765;
+}
+
+.example-button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+
+.example-note {
+  margin: 8px 0 0;
+  color: #aebdca;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
 .primary-button:hover {
   background: #ffda67;
   transform: translateY(-1px);
@@ -399,9 +445,9 @@ h1 {
 }
 
 .address-help {
-  margin-top: 29px;
+  margin-top: 22px;
   border-top: 1px solid #3a516b;
-  padding-top: 19px;
+  padding-top: 15px;
 }
 
 .address-help summary {
@@ -441,9 +487,16 @@ h1 {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 28px;
+  margin-top: 15px;
   color: #97acbe;
   font-size: 0.73rem;
+}
+
+.card-attribution {
+  margin: 6px 0 0;
+  color: #b8c7d2;
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .tiny-shield,
@@ -458,12 +511,12 @@ h1 {
 
 .how-section {
   border-top: 1px solid var(--line);
-  padding: 74px 0 110px;
+  padding: 56px 0 80px;
 }
 
 .section-heading {
   max-width: 580px;
-  margin-bottom: 50px;
+  margin-bottom: 40px;
 }
 
 .section-heading h2,
@@ -519,7 +572,7 @@ h1 {
 }
 
 .report-section {
-  padding-bottom: 116px;
+  padding-bottom: 80px;
 }
 
 .report-intro {
@@ -539,6 +592,55 @@ h1 {
   margin: 0 0 5px;
   color: var(--ink-soft);
   font-size: 0.96rem;
+}
+
+.methodology-details {
+  margin: -13px 0 31px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 15px 0;
+}
+
+.methodology-details summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 700;
+  list-style: none;
+}
+
+.methodology-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.methodology-details summary::after {
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  content: "";
+  transform: rotate(45deg) translateY(-2px);
+  transition: transform 180ms ease;
+}
+
+.methodology-details[open] summary::after {
+  transform: rotate(225deg) translate(-1px, -1px);
+}
+
+.methodology-content {
+  display: grid;
+  gap: 9px;
+  max-width: 78ch;
+  margin: 14px 0 1px 28px;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.methodology-content p {
+  margin: 0;
 }
 
 .report-board {
@@ -940,6 +1042,18 @@ h1 {
   border-bottom: 1px solid var(--line);
 }
 
+.live-report-board .report-lead.concern {
+  border-left: 4px solid var(--rust);
+  border-radius: 0 10px 10px 0;
+  background: #fff9ee;
+  padding: 16px 18px 34px;
+}
+
+.live-report-board .report-lead.concern .risk-mark {
+  background: var(--rust-soft);
+  color: var(--rust);
+}
+
 .risk-mark {
   display: grid;
   width: 52px;
@@ -988,6 +1102,15 @@ h1 {
   gap: 17px;
   padding: 26px 0;
   border-bottom: 1px solid var(--line);
+}
+
+.finding-row.finding-concern {
+  margin-right: -12px;
+  margin-left: -12px;
+  padding-right: 12px;
+  padding-left: 12px;
+  border-left: 3px solid var(--rust);
+  background: linear-gradient(90deg, #fff8ee 0%, rgba(255, 248, 238, 0) 76%);
 }
 
 .finding-status {
@@ -1133,7 +1256,7 @@ h1 {
   grid-template-columns: 90px 1fr auto;
   align-items: center;
   gap: 27px;
-  margin-bottom: 110px;
+  margin-bottom: 80px;
   padding: 42px 48px;
   border-radius: var(--radius-md);
   background: var(--paper-warm);
@@ -1241,7 +1364,8 @@ h1 {
   .hero {
     grid-template-columns: 1fr;
     gap: 54px;
-    padding-top: 72px;
+    padding-top: 52px;
+    padding-bottom: 76px;
   }
 
   .hero-copy {
@@ -1286,13 +1410,21 @@ h1 {
   }
 
   .hero {
+    width: 100%;
     gap: 43px;
-    padding: 55px 0 82px;
+    padding: 44px 0 70px;
+  }
+
+  .hero-copy,
+  .check-card {
+    width: 100%;
   }
 
   h1 {
-    max-width: 10ch;
-    font-size: clamp(3.25rem, 16vw, 4.5rem);
+    width: 100%;
+    max-width: 100%;
+    font-size: clamp(2.55rem, 12vw, 3.65rem);
+    line-height: 1.02;
   }
 
   .hero-summary {
@@ -1305,7 +1437,7 @@ h1 {
   }
 
   .check-card {
-    padding: 29px 22px 25px;
+    padding: 25px 22px 23px;
     border-radius: 21px;
   }
 
@@ -1316,7 +1448,7 @@ h1 {
   }
 
   .check-card h2 {
-    font-size: 2.3rem;
+    font-size: 2.15rem;
   }
 
   .input-wrap input {
@@ -1369,6 +1501,15 @@ h1 {
 
   .report-intro > p {
     margin-top: 21px;
+  }
+
+  .methodology-details {
+    margin-top: -8px;
+    margin-bottom: 26px;
+  }
+
+  .methodology-content {
+    margin-left: 28px;
   }
 
   .report-topline,
