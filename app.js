@@ -14,12 +14,28 @@ const copyReportButton = document.querySelector("#copy-report-link");
 const downloadPdfButton = document.querySelector("#download-pdf-button");
 const exampleShareButton = document.querySelector("#example-share-button");
 const exampleTokenButton = document.querySelector("#try-example-button");
+const inspectorMascot = document.querySelector(".inspector-mascot");
+const mascotCaption = document.querySelector(".inspector-mascot-caption");
+const mascotStatus = document.querySelector("#mascot-status");
 
 const API_ENDPOINT = "/api/check-token";
 const SOLANA_ADDRESS_PATTERN = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const EXAMPLE_TOKEN_ADDRESS = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
 let activeReport = null;
 let toastTimer;
+
+const MASCOT_STATES = {
+  idle: "Hand me the address.",
+  checking: "Checking the details…",
+  ready: "Here’s what I found.",
+};
+
+const ERROR_COPY = {
+  invalid: "That doesn't look like a Solana token address. Ask the person recommending the token to send you its address again.",
+  not_found: "I couldn't find enough information about this token to check its risks. That doesn't mean it's safe.",
+  rate_limit: "Too many checks are happening right now. Please try again in a moment.",
+  temporary: "I couldn't complete the check right now. Please try again.",
+};
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -40,6 +56,23 @@ function showToast(message) {
 function setError(message) {
   error.textContent = message;
   input.setAttribute("aria-invalid", message ? "true" : "false");
+}
+
+function setMascotState(state) {
+  if (!inspectorMascot || !mascotCaption || !mascotStatus) return;
+  const label = MASCOT_STATES[state] || MASCOT_STATES.idle;
+  inspectorMascot.classList.remove("is-idle", "is-checking", "is-ready");
+  inspectorMascot.classList.add(`is-${state}`);
+  mascotCaption.textContent = label;
+  mascotStatus.textContent = label;
+}
+
+function requestErrorMessage(response, payload) {
+  const code = payload && payload.error ? payload.error.code : "";
+  if (code === "invalid") return ERROR_COPY.invalid;
+  if (code === "not_found" || response.status === 404) return ERROR_COPY.not_found;
+  if (code === "rate_limit" || response.status === 429) return ERROR_COPY.rate_limit;
+  return ERROR_COPY.temporary;
 }
 
 function setLoading(isLoading) {
@@ -264,18 +297,21 @@ async function downloadActivePdf() {
 async function loadReport(address, { updateUrl = true, shouldScroll = true } = {}) {
   const cleaned = address.trim();
   if (!cleaned) {
+    setMascotState("idle");
     setError("Paste the token address first so we know what to check.");
     input.focus();
     return;
   }
   if (!SOLANA_ADDRESS_PATTERN.test(cleaned)) {
-    setError("That does not look like a valid Solana token address. Check the address and try again.");
+    setMascotState("idle");
+    setError(ERROR_COPY.invalid);
     input.focus();
     return;
   }
 
   setError("");
   setLoading(true);
+  setMascotState("checking");
   liveShell.hidden = false;
   exampleReport.hidden = true;
   liveStatus.textContent = "Checking the latest available CoinGecko data...";
@@ -285,15 +321,17 @@ async function loadReport(address, { updateUrl = true, shouldScroll = true } = {
   try {
     const response = await fetch(`${API_ENDPOINT}?address=${encodeURIComponent(cleaned)}`, { headers: { Accept: "application/json" } });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error && payload.error.message ? payload.error.message : "We could not complete this check.");
+    if (!response.ok) throw new Error(requestErrorMessage(response, payload));
     activeReport = payload.report;
     renderReport(activeReport);
+    setMascotState("ready");
     reportTitle.textContent = "Your report: what could happen to my money?";
     liveStatus.textContent = `Latest report checked ${formatDate(activeReport.checkedAt)}.`;
     if (updateUrl) window.history.pushState({}, "", getShareUrl(cleaned));
     if (shouldScroll) scrollToReport();
   } catch (requestError) {
     activeReport = null;
+    setMascotState("idle");
     showReportError(requestError.message || "We could not complete this check.");
   } finally {
     setLoading(false);

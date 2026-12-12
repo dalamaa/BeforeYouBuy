@@ -759,11 +759,11 @@ function sendJson(res, status, body, headers = {}) {
 function errorMessage(code) {
   return {
     empty: "Paste the token address first so we know what to check.",
-    invalid: "That does not look like a valid Solana token address. Check the address and try again.",
-    not_found: "CoinGecko could not find this token in the requested Solana data. A 404 does not prove the token is safe or unsafe.",
+    invalid: "That doesn't look like a Solana token address. Ask the person recommending the token to send you its address again.",
+    not_found: "I couldn't find enough information about this token to check its risks. That doesn't mean it's safe.",
     server_config: "The checker is not connected to CoinGecko yet. Please try again later.",
-    rate_limit: "Too many checks arrived at once. Please wait a moment and try again.",
-    temporary: "CoinGecko did not respond in time. Please try again in a moment.",
+    rate_limit: "Too many checks are happening right now. Please try again in a moment.",
+    temporary: "I couldn't complete the check right now. Please try again.",
   }[code] || "We could not complete this check. Please try again in a moment.";
 }
 
