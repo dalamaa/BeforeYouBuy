@@ -173,6 +173,7 @@ function renderTechnicalEvidence(finding) {
         <div><dt>API field</dt><dd>${escapeHtml(technical.field || "Not reported")}</dd></div>
         <div><dt>Data source</dt><dd>${escapeHtml(technical.source || "CoinGecko")}</dd></div>
         <div><dt>Freshness</dt><dd>${escapeHtml(technical.freshness || "Not reported")}</dd></div>
+        <div><dt>Classification basis</dt><dd>${escapeHtml(technical.classificationBasis || "CoinGecko-reported evidence")}</dd></div>
       </dl>
       ${renderSupporting(technical.supporting)}
       <p><span>Interpretation</span>${escapeHtml(technical.interpretation || "Not reported")}</p>
@@ -192,13 +193,15 @@ const FINDING_ORDER = [
   "recent-selling",
 ];
 
-const STATUS_PRIORITY = { concern: 0, unknown: 1, context: 2, clear: 3 };
+const STATUS_PRIORITY = { heightened: 0, concern: 1, unknown: 2, context: 3, clear: 4 };
 
 function flattenFindings(report) {
   return (report.sections || [])
     .flatMap((section) => section.findings || [])
     .sort((left, right) => {
-      const statusDifference = (STATUS_PRIORITY[left.status] ?? 2) - (STATUS_PRIORITY[right.status] ?? 2);
+      const leftRank = left.concernLevel || left.status;
+      const rightRank = right.concernLevel || right.status;
+      const statusDifference = (STATUS_PRIORITY[leftRank] ?? 3) - (STATUS_PRIORITY[rightRank] ?? 3);
       if (statusDifference) return statusDifference;
       return FINDING_ORDER.indexOf(left.id) - FINDING_ORDER.indexOf(right.id);
     });

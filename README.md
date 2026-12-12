@@ -58,7 +58,16 @@ Every finding leads with the possible financial consequence. The collapsed `More
 
 ### Screening indicators
 
-The interpretation layer uses one centralized set of conservative screening indicators: reported token-side reserves below `$100`, 10 or fewer reported holders, top-10 concentration at or above `90%`, and developer-linked holdings at or above `10%`. These are consumer-oriented review cutoffs anchored to the application's $10/$100 decision context; they are not externally validated fraud standards, universal liquidity standards, safety guarantees, or evidence of common wallet control. A triggered indicator is a reason to investigate the specific evidence, not an accusation.
+The interpretation layer uses one centralized set of provisional consumer-screening heuristics:
+
+- Reported token-side reserves: concern below `$10,000`; heightened below `$1,000`.
+- Reported holder count: concern below `100`; heightened below `10`.
+- Top-10 concentration: concern above `50%`; heightened above `80%`.
+- Developer-linked holdings: concern at or above `10%`; heightened at or above `25%`.
+- Active mint or freeze authority: concern when CoinGecko reports it as active.
+- Positive CoinGecko selling-restriction indicator: heightened concern.
+
+CoinGecko supplies the security indicators and numerical fields. BeforeYouBuy applies the documented numerical screening rules, combines related values such as holder count and top-10 concentration, prioritizes the resulting findings, and translates them into plain-English financial consequences. These cutoffs are transparent consumer heuristics, not externally validated fraud predictors, universal liquidity standards, safety guarantees, or evidence of common wallet control. A triggered indicator is a reason to investigate the specific evidence, not an accusation. Missing information remains `Not verified`.
 
 ## Sharing and PDF export
 

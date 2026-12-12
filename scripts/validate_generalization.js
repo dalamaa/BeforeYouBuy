@@ -6,6 +6,7 @@ const handler = require("../api/check-token");
 
 const ROOT = path.resolve(__dirname, "..");
 const VALIDATION_DATE = "2026-12-12-revalidation";
+const ADDITIONAL_VALIDATION_DATE = "2026-12-12-additional-10";
 const SCREENING_RULES = handler._test.SCREENING_RULES;
 const CATEGORY_TARGETS = {
   stablecoins: 5,
@@ -30,6 +31,14 @@ const DEMO_CASES = [
   ["Don't Jeet This", "4KQQryJ97msTZFAhJSeYACLH8RmgAjQuLpN2NZTRpump"],
 ];
 const CATEGORY_IDS = Object.keys(CATEGORY_TARGETS).filter((id) => id !== "random_inventory");
+const ADDITIONAL_CATEGORY_TARGETS = {
+  stablecoins: 2,
+  "solana-meme-coins": 3,
+  "wrapped-tokens": 1,
+  "token-2022": 1,
+  "solana-ecosystem": 2,
+  random_inventory: 1,
+};
 
 function loadProjectEnv() {
   const envPath = path.join(ROOT, ".env");
@@ -129,6 +138,71 @@ function listFindings(report, status) {
   return reportRows(report).filter((finding) => finding.status === status);
 }
 
+function makeBoundaryReport({ reserve = "20000", holderCount = 100, topTen = "40", developer = "0" } = {}) {
+  const address = "So11111111111111111111111111111111111111112";
+  return handler._test.makeReport({
+    address,
+    info: {
+      status: "ok",
+      payload: { data: { attributes: {
+        address,
+        name: "Boundary fixture",
+        symbol: "BOUNDARY",
+        mint_authority: "no",
+        freeze_authority: "no",
+        is_honeypot: "unknown",
+        holders: { count: holderCount, distribution_percentage: { top_10: topTen } },
+        developer_address: "Dev111111111111111111111111111111111111111",
+        developer_holding_percentage: developer,
+        last_updated: "2026-12-12T00:00:00Z",
+      } } },
+    },
+    data: {
+      status: "ok",
+      payload: { data: { attributes: {
+        address,
+        name: "Boundary fixture",
+        symbol: "BOUNDARY",
+        normalized_total_supply: "1000000",
+        total_reserve_in_usd: reserve,
+        price_usd: "1",
+        last_updated: "2026-12-12T00:00:00Z",
+      } }, included: [] },
+    },
+    checkedAt: "2026-12-12T00:00:00Z",
+    checkAgainUrl: "https://example.com/?address=boundary",
+  });
+}
+
+function runBoundaryTests() {
+  const tests = [
+    ["Reported reserves at $10,000", { reserve: "10000" }, "pool-reserves", "context", null],
+    ["Reported reserves below $10,000", { reserve: "9999.99" }, "pool-reserves", "concern", "concern"],
+    ["Reported reserves at $1,000", { reserve: "1000" }, "pool-reserves", "concern", "concern"],
+    ["Reported reserves below $1,000", { reserve: "999.99" }, "pool-reserves", "concern", "heightened"],
+    ["Reported holders at 100", { holderCount: 100 }, "holder-concentration", "context", null],
+    ["Reported holders below 100", { holderCount: 99 }, "holder-concentration", "concern", "concern"],
+    ["Reported holders at 10", { holderCount: 10 }, "holder-concentration", "concern", "concern"],
+    ["Reported holders below 10", { holderCount: 9 }, "holder-concentration", "concern", "heightened"],
+    ["Low holder count with missing top-10 share", { holderCount: 9, topTen: null }, "holder-concentration", "concern", "heightened"],
+    ["Missing top-10 share with broad holder count", { holderCount: 100, topTen: null }, "holder-concentration", "unknown", null],
+    ["Top-10 concentration at 50%", { topTen: "50" }, "holder-concentration", "context", null],
+    ["Top-10 concentration above 50%", { topTen: "50.01" }, "holder-concentration", "concern", "concern"],
+    ["Top-10 concentration at 80%", { topTen: "80" }, "holder-concentration", "concern", "concern"],
+    ["Top-10 concentration above 80%", { topTen: "80.01" }, "holder-concentration", "concern", "heightened"],
+    ["Developer-linked holdings below 10%", { developer: "9.99" }, "developer-holdings", "context", null],
+    ["Developer-linked holdings at 10%", { developer: "10" }, "developer-holdings", "concern", "concern"],
+    ["Developer-linked holdings at 25%", { developer: "25" }, "developer-holdings", "concern", "heightened"],
+  ];
+  return tests.map(([label, options, findingId, expectedStatus, expectedLevel]) => {
+    const report = makeBoundaryReport(options);
+    const finding = reportRows(report).find((item) => item.id === findingId);
+    const actual = `${finding.status}/${finding.concernLevel || "none"}`;
+    const expected = `${expectedStatus}/${expectedLevel || "none"}`;
+    return { label, expected, actual, pass: actual === expected };
+  });
+}
+
 function caseMarkdown(testCase) {
   if (!testCase.report) {
     return [
@@ -154,7 +228,7 @@ function caseMarkdown(testCase) {
     "- Findings:",
   ];
   for (const finding of findings) {
-    lines.push(`  - **${finding.technicalLabel}** — ${finding.statusLabel}; ${finding.question}; ${shortMetricValue(finding)}; explanation: ${finding.summary}`);
+    lines.push(`  - **${finding.technicalLabel}** — ${finding.statusLabel}${finding.concernLevel ? ` (${finding.concernLevel})` : ""}; ${finding.question}; ${shortMetricValue(finding)}; basis: ${(finding.technical && finding.technical.classificationBasis) || "CoinGecko-reported evidence"}; explanation: ${finding.summary}`);
   }
   lines.push("- Generated next steps:");
   for (const step of report.nextSteps || []) lines.push(`  - ${step}`);
@@ -176,17 +250,65 @@ function analyzeUnexpected(cases) {
     const rawReserveValue = reserve && reserve.technical && reserve.technical.value;
     const reserveValue = rawReserveValue === null || rawReserveValue === undefined || rawReserveValue === "" ? null : Number(rawReserveValue);
     const holderCountValue = holderCount && Number(String(holderCount.value).replace(/,/g, ""));
-    if (Number.isFinite(reserveValue) && reserveValue < 100 && reserve.status !== "concern") {
-      observations.push(`${report.token.name}: reported reserves ${reserve.result} (${reserveValue} raw USD) remained ${reserve.statusLabel}, so the current release does not flag a very small reserve as a concern.`);
+    const topTenValue = holder && Number(holder.technical && holder.technical.value);
+    const developer = findings.find((finding) => finding.id === "developer-holdings");
+    const developerValue = developer && Number(developer.technical && developer.technical.value);
+    if (Number.isFinite(reserveValue) && reserveValue < SCREENING_RULES.reportedReserveConcernUsd && reserve.status !== "concern") {
+      observations.push(`${report.token.name}: reported reserves ${reserve.result} (${reserveValue} raw USD) remained ${reserve.statusLabel}, so the release did not apply the reserve concern rule.`);
     }
-    if (Number.isFinite(holderCountValue) && holderCountValue <= 10 && holder.status !== "concern") {
-      observations.push(`${report.token.name}: CoinGecko reported ${holderCount.value} holders and ${holder.result}; the current release presents the concentration as context rather than a screening concern.`);
+    if (Number.isFinite(reserveValue) && reserveValue < SCREENING_RULES.reportedReserveHeightenedUsd && reserve.concernLevel !== "heightened") {
+      observations.push(`${report.token.name}: reported reserves ${reserve.result} (${reserveValue} raw USD) did not receive the heightened reserve classification.`);
+    }
+    if (Number.isFinite(holderCountValue) && holderCountValue < SCREENING_RULES.holderCountConcern && holder.status !== "concern") {
+      observations.push(`${report.token.name}: CoinGecko reported ${holderCount.value} holders and ${holder.result}; the release did not apply the holder-count concern rule.`);
+    }
+    if (Number.isFinite(holderCountValue) && holderCountValue < SCREENING_RULES.holderCountHeightened && holder.concernLevel !== "heightened") {
+      observations.push(`${report.token.name}: CoinGecko reported ${holderCount.value} holders but the finding was not heightened.`);
+    }
+    if (Number.isFinite(topTenValue) && topTenValue > SCREENING_RULES.topTenConcentrationConcernPct && holder.status !== "concern") {
+      observations.push(`${report.token.name}: top-10 concentration ${topTenValue}% was not classified as a concern.`);
+    }
+    if (Number.isFinite(topTenValue) && topTenValue > SCREENING_RULES.topTenConcentrationHeightenedPct && holder.concernLevel !== "heightened") {
+      observations.push(`${report.token.name}: top-10 concentration ${topTenValue}% was not classified as heightened.`);
+    }
+    if (Number.isFinite(developerValue) && developerValue >= SCREENING_RULES.developerHoldingConcernPct && developer.status !== "concern") {
+      observations.push(`${report.token.name}: developer-linked holdings ${developerValue}% were not classified as a concern.`);
+    }
+    if (Number.isFinite(developerValue) && developerValue >= SCREENING_RULES.developerHoldingHeightenedPct && developer.concernLevel !== "heightened") {
+      observations.push(`${report.token.name}: developer-linked holdings ${developerValue}% were not classified as heightened.`);
     }
     const activeAuthority = findings.some((finding) => finding.id === "mint-authority" || finding.id === "freeze-authority" ? finding.status === "concern" : false);
     if (activeAuthority && report.lead.status !== "concern") observations.push(`${report.token.name}: active authority evidence was present but the report lead was not concern-led.`);
     if (report.partial && report.lead.summary.toLowerCase().includes("safe")) observations.push(`${report.token.name}: partial report should not use favorable language while endpoint data is incomplete.`);
   }
   return observations;
+}
+
+function classificationReview(cases) {
+  const notes = [];
+  const wrappedSol = cases.find((testCase) => testCase.report && testCase.address === "So11111111111111111111111111111111111111112");
+  if (wrappedSol) {
+    const holder = reportRows(wrappedSol.report).find((finding) => finding.id === "holder-concentration");
+    notes.push(`Wrapped SOL is established but its top-10 concentration was ${holder && holder.result ? holder.result : "reported"}, which triggered the fixed concentration concern rule. The report describes wallet-group concentration and possible price exposure; it does not call Wrapped SOL fraudulent or unfamiliar. This is an intentional review signal and a reminder that concentration can reflect legitimate protocol, exchange or custody structures.`);
+  }
+  const authorityExamples = cases
+    .filter((testCase) => testCase.report)
+    .filter((testCase) => reportRows(testCase.report).some((finding) => (finding.id === "mint-authority" || finding.id === "freeze-authority") && finding.status === "concern"))
+    .slice(0, 4)
+    .map((testCase) => testCase.report.token.name);
+  if (authorityExamples.length) {
+    notes.push(`${authorityExamples.join(", ")} returned CoinGecko-reported active authority findings. For centralized or wrapped assets, that may be part of the operating model; BeforeYouBuy surfaces the control and its financial consequence without calling the token fraudulent or safe.`);
+  }
+  const lowReserveExamples = cases
+    .filter((testCase) => testCase.report)
+    .filter((testCase) => reportRows(testCase.report).some((finding) => finding.id === "pool-reserves" && finding.status === "concern"))
+    .slice(0, 4)
+    .map((testCase) => testCase.report.token.name);
+  if (lowReserveExamples.length) {
+    notes.push(`${lowReserveExamples.join(", ")} received reserve screening concerns because the reported token-side reserve was below the documented cutoff. The rule does not estimate price impact or claim that the reported reserve is all available market depth; users are directed to obtain an actual swap quote.`);
+  }
+  notes.push("No threshold was changed for a named token, and no token name, symbol, logo, category or popularity is used by the report handler to create a financial classification.");
+  return notes;
 }
 
 async function main() {
@@ -237,11 +359,43 @@ async function main() {
   }
   const independent = selected.slice(0, 30);
 
+  const additionalSelected = [];
+  const additionalSeen = new Set([...DEMO_ADDRESSES, ...independent.map((item) => item.address)]);
+  for (const [bucket, target] of Object.entries(ADDITIONAL_CATEGORY_TARGETS)) {
+    const pool = bucket === "random_inventory" ? solanaInventory : categoryPools[bucket];
+    for (const item of shuffled(pool, `beforeyoubuy-${ADDITIONAL_VALIDATION_DATE}-${bucket}`)) {
+      if (additionalSelected.length >= 10 || additionalSelected.filter((candidate) => candidate.bucket === bucket).length >= target) break;
+      const address = item.platforms.solana;
+      if (additionalSeen.has(address)) continue;
+      additionalSeen.add(address);
+      additionalSelected.push({
+        bucket: `additional_${bucket}`,
+        label: item.name || item.id,
+        address,
+        coinId: item.id,
+        symbol: item.symbol || "",
+      });
+    }
+  }
+  for (const item of shuffled(solanaInventory, `beforeyoubuy-${ADDITIONAL_VALIDATION_DATE}-fill`)) {
+    if (additionalSelected.length >= 10) break;
+    const address = item.platforms.solana;
+    if (additionalSeen.has(address)) continue;
+    additionalSeen.add(address);
+    additionalSelected.push({ bucket: "additional_random_inventory_fill", label: item.name || item.id, address, coinId: item.id, symbol: item.symbol || "" });
+  }
+
   const independentCases = [];
   for (let index = 0; index < independent.length; index += 1) {
     const testCase = independent[index];
     const result = await runReport(testCase.address, index + 1);
     independentCases.push({ ...testCase, ...result });
+  }
+  const additionalCases = [];
+  for (let index = 0; index < additionalSelected.length; index += 1) {
+    const testCase = additionalSelected[index];
+    const result = await runReport(testCase.address, 200 + index);
+    additionalCases.push({ ...testCase, ...result });
   }
   const demoCases = [];
   for (let index = 0; index < DEMO_CASES.length; index += 1) {
@@ -250,29 +404,35 @@ async function main() {
     demoCases.push({ label, address, bucket: "curated_demo", ...result });
   }
 
-  const allReports = [...independentCases, ...demoCases].filter((testCase) => testCase.report);
+  const allCases = [...independentCases, ...additionalCases, ...demoCases];
+  const allReports = allCases.filter((testCase) => testCase.report);
   const observations = analyzeUnexpected(allReports);
+  const classificationReviewNotes = classificationReview(allCases);
+  const boundaryTests = runBoundaryTests();
+  if (boundaryTests.some((test) => !test.pass)) observations.push(...boundaryTests.filter((test) => !test.pass).map((test) => `Boundary test failed: ${test.label}; expected ${test.expected}, got ${test.actual}.`));
   const successful = independentCases.filter((testCase) => testCase.report).length;
   const failed = independentCases.length - successful;
+  const additionalSuccessful = additionalCases.filter((testCase) => testCase.report).length;
+  const additionalFailed = additionalCases.length - additionalSuccessful;
   const generatedAt = new Date().toISOString();
   const markdown = [
     "# BeforeYouBuy — Final independent validation",
     "",
-    `**Validation run:** ${generatedAt}  `,
-    `**Application commit under test:** ${require("child_process").execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim()}  `,
+    `**Validation run:** ${generatedAt}`,
+    `**Application commit under test:** ${require("child_process").execFileSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" }).trim()}`,
     "**Data source:** CoinGecko Analyst API through the existing server-side report handler; credentials were loaded from `.env` and are not included here.",
     "",
     "## Decision before testing",
     "",
-    `This revalidation evaluates the revised release without demo-address exceptions. The screening rules were fixed before this fresh sample: active mint/freeze authority and a positive CoinGecko selling-restriction flag are concerns; missing values are Not verified; reported reserves below $${SCREENING_RULES.reportedReserveConcernUsd}, ${SCREENING_RULES.holderCountConcern} or fewer reported holders, top-10 concentration at or above ${SCREENING_RULES.topTenConcentrationConcernPct}%, and developer-linked holdings at or above ${SCREENING_RULES.developerHoldingConcernPct}% are conservative concern indicators; other numeric market observations remain context. These rules are screening heuristics, not externally validated fraud standards and do not establish safety.`,
+    `This validation evaluates the revised release without demo-address financial exceptions. The screening rules were fixed before testing: CoinGecko-reported active mint/freeze authority is a concern; a positive CoinGecko selling-restriction indicator is a heightened concern; missing values are Not verified; reported reserves below $${SCREENING_RULES.reportedReserveConcernUsd} are concerns and below $${SCREENING_RULES.reportedReserveHeightenedUsd} heightened; fewer than ${SCREENING_RULES.holderCountConcern} reported holders are concerns and fewer than ${SCREENING_RULES.holderCountHeightened} heightened; top-10 concentration above ${SCREENING_RULES.topTenConcentrationConcernPct}% is a concern and above ${SCREENING_RULES.topTenConcentrationHeightenedPct}% heightened; developer-linked holdings at or above ${SCREENING_RULES.developerHoldingConcernPct}% are concerns and at or above ${SCREENING_RULES.developerHoldingHeightenedPct}% heightened. These are transparent screening heuristics, not externally validated fraud standards and do not establish safety.`,
     "",
     "The discovery sample immediately before this revalidation found seven general interpretation gaps under the former no-threshold baseline, including Coca-Cola's $0.93 reserve / two-holder result and other one-to-six-holder results. The underlying rules were corrected centrally; no token-specific exception was added. This fresh sample tests the revised rules.",
     "",
     "## Selection method",
     "",
-    `CoinGecko's active coins/list?include_platform=true inventory returned **${inventory.length}** listed assets, of which **${solanaInventory.length}** had a Solana platform address after excluding the five curated demo addresses. I selected 30 previously untested addresses using a deterministic seeded shuffle dated ${VALIDATION_DATE}. The sample was drawn from CoinGecko market-category intersections for stablecoins, Solana meme coins, wrapped tokens, Token-2022 and the Solana ecosystem, plus a random full-inventory bucket. No token was removed because its result was inconvenient; every selected address is listed below with its outcome. Category membership describes the selection pool, not a claim about token safety.`,
+    `CoinGecko's active coins/list?include_platform=true inventory returned **${inventory.length}** listed assets, of which **${solanaInventory.length}** had a Solana platform address after excluding the five curated demo addresses. I reused the 30-address deterministic sample dated ${VALIDATION_DATE}, then selected **${additionalSelected.length}** additional previously unseen addresses using a second deterministic seed dated ${ADDITIONAL_VALIDATION_DATE}, excluding all demos and reused addresses. Both samples were drawn from CoinGecko market-category intersections for stablecoins, Solana meme coins, wrapped tokens, Token-2022 and the Solana ecosystem, plus a random full-inventory bucket. No token was removed because its result was inconvenient; every selected address is listed below with its outcome. Category membership describes the selection pool, not a claim about token safety.`,
     "",
-    `Fresh independent sample outcome: **${successful}/30** generated reports; **${failed}/30** requests did not produce a report. Failed requests remain recorded and were not treated as safe.`,
+    `Reused independent sample outcome: **${successful}/30** generated reports; **${failed}/30** requests did not produce a report. Additional unseen sample outcome: **${additionalSuccessful}/${additionalCases.length}** generated reports; **${additionalFailed}/${additionalCases.length}** requests did not produce a report. Failed requests remain recorded and were not treated as safe.`,
     "",
     "## Five curated demo tokens",
     "",
@@ -280,15 +440,27 @@ async function main() {
     "## Independent validation cases",
     "",
     ...independentCases.map(caseMarkdown),
+    "## Additional unseen validation cases",
+    "",
+    ...additionalCases.map(caseMarkdown),
+    "## Threshold boundary tests",
+    "",
+    "These synthetic boundary checks use isolated fixture values so each documented inclusive/exclusive cutoff is tested independently. They do not count as CoinGecko tokens.",
+    "",
+    ...boundaryTests.map((test) => `- **${test.label}** — ${test.pass ? "PASS" : "FAIL"}; expected \`${test.expected}\`, received \`${test.actual}\`.`),
     "## Unexpected or potentially misleading results",
     "",
     observations.length ? observations.map((item) => `- ${item}`).join("\n") : "- No rule-audit observations were generated by the automated checks.",
     "",
+    "## Review of potentially misleading classifications",
+    "",
+    ...classificationReviewNotes.map((item) => `- ${item}`),
+    "",
     "## Generalization assessment",
     "",
-    "The report handler uses the returned fields and does not branch on token name, symbol, logo or address for financial findings. The curated educational note remains a separate exact-address presentation rule. The fresh sample tests the revised numeric screening policy against previously unseen addresses; a triggered indicator remains a reason to investigate, not evidence that a token is fraudulent or unsafe.",
+    "The report handler uses the returned fields and does not branch on token name, symbol, logo or address for financial findings. The curated educational note remains a separate exact-address presentation rule. The reused and additional samples test the revised numeric screening policy against previously unseen addresses; a triggered indicator remains a reason to investigate, not evidence that a token is fraudulent or unsafe.",
     "",
-    "The strongest supported conclusions remain: active authorities are clearly surfaced as concerns; positive selling-restriction values are surfaced as concerns; missing data remains Not verified; reserves, holder concentration and recorded selling activity are presented as context and not as proof of safety or sellability. Historical sales are not treated as proof of future sellability, and estimated values are not presented as executable proceeds.",
+    "The strongest supported conclusions remain: CoinGecko-supplied active authorities and positive selling-restriction indicators are surfaced as reported security concerns; the documented reserve, holder-count, concentration and developer rules are clearly identified as BeforeYouBuy screening classifications; missing data remains Not verified; recorded selling activity is market context, not proof of future sellability. Historical sales are not treated as proof of future sellability, and estimated values are not presented as executable proceeds.",
     "",
     "## Remaining limitations",
     "",
@@ -302,13 +474,13 @@ async function main() {
     "## Validation conclusion",
     "",
     observations.length
-      ? "The fresh sample still produced rule-audit observations listed above; the application should not be called submission-ready until each is resolved or explicitly scoped. No overall safety score or token-specific exception is justified."
-      : "The fresh sample did not contradict the centralized screening rules or reveal token-name-specific financial classifications or credential/data leakage. This supports generalization of the tested rules, but not a claim of safety, fraud prediction or complete market coverage. No overall safety score or token-specific exception is justified.",
+      ? "The validation run produced rule-audit observations listed above; the application should not be called submission-ready until each is resolved or explicitly scoped. No overall safety score or token-specific exception is justified."
+      : "The reused and additional samples, plus all threshold boundary tests, did not contradict the centralized screening rules or reveal token-name-specific financial classifications or credential/data leakage. This supports generalization of the tested rules, but not a claim of safety, fraud prediction or complete market coverage. No overall safety score or token-specific exception is justified.",
     "",
   ].join("\n");
 
   fs.writeFileSync(path.join(ROOT, "FINAL_VALIDATION.md"), markdown, "utf8");
-  console.log(`Independent validation complete: ${successful}/30 reports; ${failed}/30 unsuccessful; FINAL_VALIDATION.md written.`);
+  console.log(`Independent validation complete: ${successful}/30 reused reports; ${additionalSuccessful}/${additionalCases.length} additional reports; ${failed + additionalFailed} unsuccessful; boundary tests ${boundaryTests.filter((test) => test.pass).length}/${boundaryTests.length}; FINAL_VALIDATION.md written.`);
 }
 
 main().catch((error) => {

@@ -102,6 +102,21 @@ function finding(report, sectionId, findingId) {
   return report.sections.find((section) => section.id === sectionId).findings.find((item) => item.id === findingId);
 }
 
+function screeningReport({ reserve = "20000", holderCount = 100, topTen = "40", developer = "0" } = {}) {
+  return handler._test.makeReport({
+    address: ADDRESS,
+    info: { status: "ok", payload: makeInfo(ADDRESS, {
+      mint_authority: "no",
+      freeze_authority: "no",
+      holders: { count: holderCount, distribution_percentage: { top_10: topTen } },
+      developer_holding_percentage: developer,
+    }) },
+    data: { status: "ok", payload: makeData(ADDRESS, { total_reserve_in_usd: reserve }) },
+    checkedAt: "2026-12-12T00:00:00Z",
+    checkAgainUrl: "https://example.com/?address=test",
+  });
+}
+
 async function main() {
   const originalFetch = global.fetch;
   const originalKey = process.env.COINGECKO_API_KEY;
@@ -136,19 +151,19 @@ async function main() {
     assert.equal(finding(livePayload.report, "sudden-price-loss", "developer-holdings").resultDetail, "125.0 thousand tokens · $62.50 thousand marked");
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").resultDetail, "8 buys · 3 seller counts · $777.00 volume");
     assert.equal(livePayload.report.lead.label, "Your report summary");
-    assert.equal(livePayload.report.lead.title, "12.50% reported held by an identified developer-linked address; the issuer can create more tokens.");
-    assert.match(livePayload.report.lead.summary, /6 sales/);
+    assert.equal(livePayload.report.lead.title, "61.50% of supply in the top 10 wallet groups; 12.50% reported held by an identified developer-linked address.");
+    assert.match(livePayload.report.lead.summary, /active mint authority/);
     assert.match(livePayload.report.lead.interpretation, /active mint authority/);
     assert.ok(livePayload.report.nextSteps.some((step) => step.includes("create additional tokens")));
     assert.ok(livePayload.report.nextSteps.some((step) => step.includes("largest wallet groups")));
     assert.ok(livePayload.report.nextSteps.some((step) => step.includes("swap quote")));
     assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").statusLabel, "Disabled");
     assert.equal(finding(livePayload.report, "control-over-tokens", "freeze-authority").statusTone, "clear");
-    assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").statusLabel, "Holdings reported");
-    assert.equal(finding(livePayload.report, "getting-money-back", "pool-reserves").statusLabel, "Reserves reported");
+    assert.equal(finding(livePayload.report, "sudden-price-loss", "holder-concentration").statusLabel, "Risk detected");
+    assert.equal(finding(livePayload.report, "getting-money-back", "pool-reserves").statusLabel, "Risk detected");
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").statusLabel, "Sales recorded");
     assert.equal(finding(livePayload.report, "getting-money-back", "selling-restrictions").statusLabel, "Not verified");
-    assert.deepEqual(livePayload.report.counts, { concern: 2, clear: 1, context: 3, unknown: 1 });
+    assert.deepEqual(livePayload.report.counts, { concern: 4, clear: 1, context: 1, unknown: 1 });
     assert.equal(JSON.stringify(livePayload).includes("fixture-key"), false);
 
     delete process.env.COINGECKO_API_KEY;
@@ -189,11 +204,24 @@ async function main() {
       checkedAt: "2026-12-12T00:00:00Z",
       checkAgainUrl: "https://example.com/?address=test",
     });
-    assert.equal(finding(direct, "sudden-price-loss", "holder-concentration").status, "unknown");
+    assert.equal(finding(direct, "sudden-price-loss", "holder-concentration").status, "concern");
+    assert.equal(finding(direct, "sudden-price-loss", "holder-concentration").concernLevel, "heightened");
     assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").status, "clear");
     assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").technical.displayValue, "0");
     assert.equal(finding(direct, "sudden-price-loss", "developer-holdings").resultDetail, "0 tokens · $0.00 marked");
     assert.equal(direct.educationalNote, null);
+
+    const lowHoldersWithoutConcentration = handler._test.makeReport({
+      address: ADDRESS,
+      info: { status: "ok", payload: makeInfo(ADDRESS, { holders: { count: 5, distribution_percentage: { top_10: null } } }) },
+      data: { status: "ok", payload: makeData(ADDRESS) },
+      checkedAt: "2026-12-12T00:00:00Z",
+      checkAgainUrl: "https://example.com/?address=test",
+    });
+    const lowHolderFinding = finding(lowHoldersWithoutConcentration, "sudden-price-loss", "holder-concentration");
+    assert.equal(lowHolderFinding.status, "concern");
+    assert.equal(lowHolderFinding.concernLevel, "heightened");
+    assert.equal(lowHolderFinding.result, "5 holders reported");
 
     const cocaReport = handler._test.makeReport({
       address: COCA_ADDRESS,
@@ -233,6 +261,8 @@ async function main() {
     assert.equal(finding(smallMarket, "getting-money-back", "pool-reserves").status, "concern");
     assert.equal(finding(smallMarket, "sudden-price-loss", "holder-concentration").status, "concern");
     assert.equal(finding(smallMarket, "sudden-price-loss", "developer-holdings").status, "context");
+    assert.equal(finding(smallMarket, "getting-money-back", "pool-reserves").concernLevel, "heightened");
+    assert.equal(finding(smallMarket, "sudden-price-loss", "holder-concentration").concernLevel, "heightened");
     assert.notEqual(finding(smallMarket, "sudden-price-loss", "holder-concentration").technical.supporting.find((item) => item.label === "Current token price").value, "$0");
     assert.match(smallMarket.lead.title, /reported reserves|supply in the top 10/);
 
@@ -257,6 +287,41 @@ async function main() {
     assert.match(activeAuthorities.lead.interpretation, /active freeze authority/);
     assert.ok(activeAuthorities.nextSteps.some((step) => step.includes("freeze authority")));
     assert.ok(activeAuthorities.nextSteps.some((step) => step.includes("additional tokens")));
+
+    const reserveAtConcernBoundary = finding(screeningReport({ reserve: "10000" }), "getting-money-back", "pool-reserves");
+    const reserveConcern = finding(screeningReport({ reserve: "9999.99" }), "getting-money-back", "pool-reserves");
+    const reserveAtHeightenedBoundary = finding(screeningReport({ reserve: "1000" }), "getting-money-back", "pool-reserves");
+    const reserveHeightened = finding(screeningReport({ reserve: "999.99" }), "getting-money-back", "pool-reserves");
+    assert.equal(reserveAtConcernBoundary.status, "context");
+    assert.equal(reserveConcern.concernLevel, "concern");
+    assert.equal(reserveAtHeightenedBoundary.concernLevel, "concern");
+    assert.equal(reserveHeightened.concernLevel, "heightened");
+
+    const holderAtConcernBoundary = finding(screeningReport({ holderCount: 100 }), "sudden-price-loss", "holder-concentration");
+    const holderConcern = finding(screeningReport({ holderCount: 99 }), "sudden-price-loss", "holder-concentration");
+    const holderAtHeightenedBoundary = finding(screeningReport({ holderCount: 10 }), "sudden-price-loss", "holder-concentration");
+    const holderHeightened = finding(screeningReport({ holderCount: 9 }), "sudden-price-loss", "holder-concentration");
+    assert.equal(holderAtConcernBoundary.status, "context");
+    assert.equal(holderConcern.concernLevel, "concern");
+    assert.equal(holderAtHeightenedBoundary.concernLevel, "concern");
+    assert.equal(holderHeightened.concernLevel, "heightened");
+
+    const concentrationAtConcernBoundary = finding(screeningReport({ topTen: "50" }), "sudden-price-loss", "holder-concentration");
+    const concentrationConcern = finding(screeningReport({ topTen: "50.01" }), "sudden-price-loss", "holder-concentration");
+    const concentrationAtHeightenedBoundary = finding(screeningReport({ topTen: "80" }), "sudden-price-loss", "holder-concentration");
+    const concentrationHeightened = finding(screeningReport({ topTen: "80.01" }), "sudden-price-loss", "holder-concentration");
+    assert.equal(concentrationAtConcernBoundary.status, "context");
+    assert.equal(concentrationConcern.concernLevel, "concern");
+    assert.equal(concentrationAtHeightenedBoundary.concernLevel, "concern");
+    assert.equal(concentrationHeightened.concernLevel, "heightened");
+
+    const developerAtConcernBoundary = finding(screeningReport({ developer: "9.99" }), "sudden-price-loss", "developer-holdings");
+    const developerConcern = finding(screeningReport({ developer: "10" }), "sudden-price-loss", "developer-holdings");
+    const developerHeightened = finding(screeningReport({ developer: "25" }), "sudden-price-loss", "developer-holdings");
+    assert.equal(developerAtConcernBoundary.status, "context");
+    assert.equal(developerConcern.concernLevel, "concern");
+    assert.equal(developerHeightened.concernLevel, "heightened");
+    assert.match(developerHeightened.technical.classificationBasis, /BeforeYouBuy screening rule/);
 
     const pdf = await handler._test.createPdf(direct);
     assert.equal(Buffer.from(pdf).subarray(0, 4).toString("ascii"), "%PDF");
