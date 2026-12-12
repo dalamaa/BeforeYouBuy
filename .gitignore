@@ -1,0 +1,10 @@
+.env
+.env.local
+.env.*.local
+!.env.example
+
+__pycache__/
+node_modules/
+tmp/
+output/
+.DS_Store

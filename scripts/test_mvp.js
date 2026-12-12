@@ -1,0 +1,191 @@
+/* eslint-disable no-console */
+
+const assert = require("node:assert/strict");
+const handler = require("../api/check-token");
+const { PDFArray, PDFDocument, PDFName } = require("pdf-lib");
+
+const ADDRESS = "So11111111111111111111111111111111111111112";
+const OTHER_ADDRESS = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+
+function responseRecorder() {
+  const headers = {};
+  return {
+    headers,
+    statusCode: 200,
+    body: null,
+    setHeader(name, value) {
+      headers[name] = value;
+    },
+    end(value) {
+      this.body = value;
+    },
+  };
+}
+
+function makeInfo(address, overrides = {}) {
+  return {
+    data: {
+      type: "token",
+      id: `solana_${address}`,
+      attributes: {
+        address,
+        name: "Fixture Token",
+        symbol: "FIX",
+        mint_authority: "yes",
+        freeze_authority: "no",
+        is_honeypot: "unknown",
+        holders: {
+          count: 100,
+          distribution_percentage: { top_10: "61.5" },
+        },
+        developer_address: "Dev111111111111111111111111111111111111111",
+        developer_holding_percentage: "12.5",
+        last_updated: "2026-12-12T00:00:00Z",
+        ...overrides,
+      },
+    },
+  };
+}
+
+function makeData(address, overrides = {}) {
+  return {
+    data: {
+      type: "token",
+      id: `solana_${address}`,
+      attributes: {
+        name: "Fixture Token",
+        symbol: "FIX",
+        total_reserve_in_usd: "1000",
+        volume_usd: { h24: "1234" },
+        last_updated: "2026-12-12T00:00:00Z",
+        ...overrides,
+      },
+    },
+    included: [
+      {
+        type: "pool",
+        id: "solana_pool_fixture",
+        attributes: {
+          name: "FIX / SOL",
+          address: "Pool111111111111111111111111111111111111111",
+          reserve_in_usd: "250",
+          pool_created_at: "2026-12-11T00:00:00Z",
+          transactions: { h24: { buys: 8, sells: 6, buyers: 4, sellers: 3 } },
+          volume_usd: { h24: "777" },
+        },
+        relationships: {
+          base_token: { data: { id: `solana_${address}` } },
+          quote_token: { data: { id: "solana_So11111111111111111111111111111111111111112" } },
+        },
+      },
+    ],
+  };
+}
+
+async function call(request) {
+  const res = responseRecorder();
+  await handler(request, res);
+  return res;
+}
+
+function jsonBody(res) {
+  return JSON.parse(Buffer.isBuffer(res.body) ? res.body.toString("utf8") : res.body);
+}
+
+async function main() {
+  const originalFetch = global.fetch;
+  const originalKey = process.env.COINGECKO_API_KEY;
+  process.env.COINGECKO_API_KEY = "fixture-key";
+
+  try {
+    const calls = [];
+    global.fetch = async (url, options) => {
+      calls.push({ url, options });
+      assert.equal(options.headers["x-cg-pro-api-key"], "fixture-key");
+      return {
+        ok: true,
+        status: 200,
+        async json() {
+          return url.endsWith("/info") ? makeInfo(ADDRESS) : makeData(ADDRESS);
+        },
+      };
+    };
+
+    const live = await call({ method: "GET", url: `/api/check-token?address=${ADDRESS}`, headers: { host: "localhost:3000" } });
+    assert.equal(live.statusCode, 200);
+    const livePayload = jsonBody(live);
+    assert.equal(calls.length, 2);
+    assert.equal(livePayload.report.token.address, ADDRESS);
+    assert.equal(livePayload.report.checkAgainUrl.includes(`address=${ADDRESS}`), true, "share URL should contain the public token address");
+    assert.equal(livePayload.report.sections[1].findings[2].status, "concern");
+    assert.equal(livePayload.report.sections[2].findings[0].status, "clear");
+    assert.equal(livePayload.report.sections[0].findings[1].technical.displayValue, "6");
+    assert.equal(JSON.stringify(livePayload).includes("fixture-key"), false);
+
+    delete process.env.COINGECKO_API_KEY;
+    const missingConfig = await call({ method: "GET", url: `/api/check-token?address=${OTHER_ADDRESS}`, headers: { host: "localhost:3000" } });
+    assert.equal(missingConfig.statusCode, 503);
+    assert.equal(jsonBody(missingConfig).error.code, "server_config");
+    process.env.COINGECKO_API_KEY = "fixture-key";
+
+    const invalid = await call({ method: "GET", url: "/api/check-token?address=not-an-address", headers: { host: "localhost:3000" } });
+    assert.equal(invalid.statusCode, 400);
+    assert.equal(jsonBody(invalid).error.code, "invalid");
+
+    const notFoundFetch = global.fetch;
+    global.fetch = async () => ({ ok: false, status: 404, async json() { return {}; } });
+    const notFound = await call({ method: "GET", url: `/api/check-token?address=${OTHER_ADDRESS}`, headers: { host: "localhost:3000" } });
+    assert.equal(notFound.statusCode, 404);
+    assert.equal(jsonBody(notFound).error.code, "not_found");
+    global.fetch = notFoundFetch;
+
+    const partialAddress = "6oPDmmj8zknwyLeEcLiSwqoJR4SMoKZYLaWWYCuRpump";
+    global.fetch = async (url) => {
+      if (url.endsWith("/info")) {
+        return { ok: true, status: 200, async json() { return makeInfo(partialAddress, { holders: { count: null, distribution_percentage: { top_10: null } }, developer_holding_percentage: null }); } };
+      }
+      return { ok: false, status: 503, async json() { return {}; } };
+    };
+    const partial = await call({ method: "GET", url: `/api/check-token?address=${partialAddress}`, headers: { host: "localhost:3000" } });
+    assert.equal(partial.statusCode, 200);
+    const partialPayload = jsonBody(partial).report;
+    assert.equal(partialPayload.partial, true);
+    assert.equal(partialPayload.sections[1].findings[0].status, "unknown");
+    assert.equal(partialPayload.sections[1].findings[1].status, "unknown");
+
+    const direct = handler._test.makeReport({
+      address: ADDRESS,
+      info: { status: "ok", payload: makeInfo(ADDRESS, { holders: { count: 0, distribution_percentage: { top_10: null } }, developer_holding_percentage: "0" }) },
+      data: { status: "ok", payload: makeData(ADDRESS) },
+      checkedAt: "2026-12-12T00:00:00Z",
+      checkAgainUrl: "https://example.com/?address=test",
+    });
+    assert.equal(direct.sections[1].findings[0].status, "unknown");
+    assert.equal(direct.sections[1].findings[1].status, "clear");
+    assert.equal(direct.sections[1].findings[1].technical.displayValue, "0");
+
+    const pdf = await handler._test.createPdf(direct);
+    assert.equal(Buffer.from(pdf).subarray(0, 4).toString("ascii"), "%PDF");
+    assert.equal(Buffer.from(pdf).includes(Buffer.from("fixture-key")), false);
+    const parsedPdf = await PDFDocument.load(pdf);
+    const hasClickableLink = parsedPdf.getPages().some((page) => {
+      const annotations = page.node.lookupMaybe(PDFName.of("Annots"), PDFArray);
+      return Boolean(annotations && annotations.size() > 0);
+    });
+    assert.equal(hasClickableLink, true, "PDF should contain a clickable link annotation");
+    if (process.env.PDF_OUTPUT) {
+      require("node:fs").writeFileSync(process.env.PDF_OUTPUT, Buffer.from(pdf));
+    }
+
+    console.log("MVP backend fixture tests passed: auth header, report normalization, invalid input, 404, partial data, null vs zero, and PDF output.");
+  } finally {
+    global.fetch = originalFetch;
+    if (originalKey === undefined) delete process.env.COINGECKO_API_KEY;
+    else process.env.COINGECKO_API_KEY = originalKey;
+  }
+}
+
+main().catch((error) => {
+  console.error(error.message);
+  process.exitCode = 1;
+});
