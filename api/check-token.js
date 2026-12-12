@@ -654,6 +654,67 @@ function buildNextSteps({ findings }) {
   return steps.slice(0, 3);
 }
 
+function supportingFindingValue(finding, label) {
+  const supporting = finding && finding.technical && finding.technical.supporting;
+  if (!Array.isArray(supporting)) return null;
+  const item = supporting.find((entry) => entry && entry.label === label);
+  return item && hasValue(item.value) ? item.value : null;
+}
+
+function conciseConsumerReason(finding, poolSummary) {
+  if (!finding) return "";
+  const technicalValue = finding.technical && finding.technical.value;
+  switch (finding.id) {
+    case "selling-restrictions":
+      return "The selling check flagged a possible restriction.";
+    case "recent-selling": {
+      const sells = numberValue(technicalValue);
+      const buys = poolSummary && numberValue(poolSummary.buys);
+      const volume = poolSummary && numberValue(poolSummary.volumeUsd);
+      if (sells === 0 && buys === 0 && volume === 0) {
+        return "No purchases, sales or trading volume were recorded in the last 24 hours.";
+      }
+      if (sells === 0) return "No token sales were recorded in the last 24 hours.";
+      return sells === null ? "Recent selling activity was not verified." : `${formatNumber(sells)} token sales were recorded in the last 24 hours.`;
+    }
+    case "pool-reserves": {
+      const reserve = numberValue(technicalValue);
+      if (reserve === null) return "Reported trading reserves were not available.";
+      if (reserve < 1) return `This token has just ${formatReadableUsd(reserve)} in reported trading reserves.`;
+      return `This token has ${formatReadableUsd(reserve)} in reported trading reserves.`;
+    }
+    case "holder-concentration": {
+      const holderCount = numberValue(supportingFindingValue(finding, "Holder count"));
+      if (holderCount !== null && holderCount < SCREENING_RULES.holderCountConcern) {
+        return holderCount === 1 ? "Only 1 holder is reported." : `Only ${formatNumber(holderCount)} holders are reported.`;
+      }
+      const topTen = numberValue(technicalValue);
+      if (topTen !== null) return `The 10 largest wallet groups hold ${formatPercent(topTen)} of the supply.`;
+      return "Ownership concentration could not be fully checked.";
+    }
+    case "developer-holdings": {
+      const holding = numberValue(technicalValue);
+      return holding === null
+        ? "A developer-linked holding could not be verified."
+        : `An address linked to the developer holds ${formatPercent(holding)} of the supply.`;
+    }
+    case "freeze-authority":
+      return "Someone with control over the token can stop transfers.";
+    case "mint-authority":
+      return "Someone with control over the token can create more tokens, reducing your share of the supply.";
+    default:
+      return "A concern was identified in the available data.";
+  }
+}
+
+function combineConsumerReasons(left, right) {
+  if (!left) return right;
+  if (!right) return left;
+  const holderMatch = right.match(/^Only (.+) holder(s?) (is|are) reported\.$/);
+  if (holderMatch) return `${left.replace(/[.]$/, "")} and only ${holderMatch[1]} reported holder${holderMatch[2]}.`;
+  return `${left.replace(/[.]$/, "")} and ${right.charAt(0).toLowerCase()}${right.slice(1)}`;
+}
+
 function buildConsumerAssessment({ findings, reportedReserve, poolSummary, activityVolume, endpointStatus }) {
   const byId = (id) => findings.find((finding) => finding.id === id);
   const activity = byId("recent-selling");
@@ -715,28 +776,33 @@ function buildConsumerAssessment({ findings, reportedReserve, poolSummary, activ
   const addWhy = (text) => {
     if (text && !why.includes(text)) why.push(text);
   };
-  if (severeRestriction) addWhy(restrictions.summary);
-  if (noRecentActivity) addWhy(activity.summary);
-  else if (noRecordedSales) addWhy(activity.summary);
-  if (extremelyLowReserve) addWhy(reserves.summary);
-  else if (lowReserve) addWhy(reserves.summary);
-  if (concentration && concentration.status === "concern") addWhy(concentration.summary);
-  if (developer && developer.status === "concern") addWhy(developer.summary);
-  if (freeze && freeze.status === "concern") addWhy(freeze.summary);
-  if (mint && mint.status === "concern") addWhy(mint.summary);
-  if (materialUnknowns && !why.length) addWhy("Several important checks were not verified, so the report cannot establish that this token is safe to buy or easy to sell.");
-  if (!why.length) addWhy(activeMarket ? activity.summary : "The available data did not identify a major concern, but the market evidence is limited.");
+  const reserveReason = extremelyLowReserve || lowReserve ? conciseConsumerReason(reserves, poolSummary) : "";
+  const concentrationReason = concentration && concentration.status === "concern"
+    ? conciseConsumerReason(concentration, poolSummary)
+    : "";
+  if (severeRestriction) addWhy(conciseConsumerReason(restrictions, poolSummary));
+  if (noRecentActivity) addWhy(conciseConsumerReason(activity, poolSummary));
+  else if (noRecordedSales) addWhy(conciseConsumerReason(activity, poolSummary));
+  if (reserveReason && concentrationReason) addWhy(combineConsumerReasons(reserveReason, concentrationReason));
+  else if (reserveReason) addWhy(reserveReason);
+  else if (concentrationReason) addWhy(concentrationReason);
+  if (developer && developer.status === "concern") addWhy(conciseConsumerReason(developer, poolSummary));
+  if (freeze && freeze.status === "concern") addWhy(conciseConsumerReason(freeze, poolSummary));
+  if (mint && mint.status === "concern") addWhy(conciseConsumerReason(mint, poolSummary));
+  if (materialUnknowns && !why.length) addWhy("Important checks were not verified, including whether this token can be sold freely.");
+  if (!why.length) addWhy(activeMarket ? conciseConsumerReason(activity, poolSummary) : "No major concern was identified in the available checks.");
 
-  let moneyConsequence = "The available data does not show a specific major obstacle to buying or selling this token.";
+  let moneyConsequence = "No major obstacle to buying or selling was found in the available checks.";
   if (severeRestriction) moneyConsequence = "Selling could be blocked entirely, leaving your money trapped.";
-  else if (noRecentActivity) moneyConsequence = "With no recent market activity, there may be no buyer when you need to sell.";
-  else if (extremelyLowReserve) moneyConsequence = "There may not be enough trading money to turn even a small holding back into cash.";
-  else if (lowReserve) moneyConsequence = "The token may not have enough trading money to absorb your sale, so getting your initial money back could be difficult.";
+  else if (noRecentActivity) moneyConsequence = "With no recent market activity, you may not find a buyer when you need to sell.";
+  else if (extremelyLowReserve) moneyConsequence = "Even a small investment could be difficult to sell. You may struggle to get your money back.";
+  else if (lowReserve) moneyConsequence = "A sale could move the price against you. Getting your initial money back could be difficult.";
   else if (concentration && concentration.status === "concern") moneyConsequence = "A sudden fall could leave you unable to recover what you put in.";
-  else if (freeze && freeze.status === "concern") moneyConsequence = "An authorized party can freeze token accounts, which could prevent you from transferring or selling.";
-  else if (mint && mint.status === "concern") moneyConsequence = "More tokens can be created, reducing your share of the supply and potentially putting pressure on the token's value.";
+  else if (freeze && freeze.status === "concern") moneyConsequence = "Someone with control over the token could freeze your tokens, preventing you from transferring or selling.";
+  else if (mint && mint.status === "concern") moneyConsequence = "More tokens can be created, which could reduce your share of the supply and put pressure on its value.";
+  else if (developer && developer.status === "concern") moneyConsequence = "If that address sells a large amount, the price could fall quickly.";
   else if (noRecordedSales) moneyConsequence = "With no recent sales, you may struggle to find a buyer when you need to exit.";
-  else if (activeMarket) moneyConsequence = "Recent buying and selling activity shows a functioning market at the time checked, but it does not guarantee the market will still be there when you sell.";
+  else if (activeMarket) moneyConsequence = "Recent buying and selling activity shows a working market at the time checked.";
 
   const reassurance = [];
   if (activeMarket && sells > 0) reassurance.push(`${formatNumber(sells)} token sales were recorded in the last 24 hours.`);
@@ -752,7 +818,7 @@ function buildConsumerAssessment({ findings, reportedReserve, poolSummary, activ
     verdict,
     tone,
     status: tone === "clear" ? "context" : tone === "unknown" ? "unknown" : "concern",
-    why: why.slice(0, 3),
+    why: why.slice(0, 2),
     moneyConsequence,
     reassurance: reassurance.slice(0, 3),
     unanswered: [...new Set(unanswered)].slice(0, 4),
@@ -1485,11 +1551,14 @@ function flattenReportFindings(report) {
 
 function reportHeadlineForFindings(report, findings) {
   const completed = findings.filter((finding) => finding.status !== "unknown").length;
-  return [
-    report.lead && report.lead.title ? report.lead.title : `${completed} of ${findings.length} checks complete.`,
-    report.lead && report.lead.summary ? report.lead.summary : "CoinGecko returned the available findings for this token.",
-    report.lead && report.lead.interpretation ? report.lead.interpretation : "The available checks do not establish that this token is safe or sellable.",
-  ];
+  const summary = report.lead && report.lead.summary ? report.lead.summary : "CoinGecko returned the available findings for this token.";
+  return {
+    title: report.lead && report.lead.title ? report.lead.title : `${completed} of ${findings.length} checks complete.`,
+    why: Array.isArray(report.lead && report.lead.why) && report.lead.why.length ? report.lead.why.slice(0, 2) : [summary],
+    moneyConsequence: report.lead && (report.lead.moneyConsequence || report.lead.interpretation)
+      ? report.lead.moneyConsequence || report.lead.interpretation
+      : "The available checks do not establish that this token is safe or sellable.",
+  };
 }
 
 async function createPdf(report) {
@@ -1719,11 +1788,12 @@ async function createPdf(report) {
   // payloads are client-provided, so the exact-address check must remain the
   // source of truth for this educational context.
   const educationalNote = educationalContextForAddress(report.token && report.token.address);
-  const [headline, headlineSummary, headlineInterpretation] = reportHeadlineForFindings(report, findings);
-  const headlineLines = wrapMeasured(headline, serifBold, 14, contentWidth - 54);
-  const headlineSummaryLines = wrapMeasured(headlineSummary, regular, 8.5, contentWidth - 54);
-  const headlineInterpretationLines = wrapMeasured(`What this means: ${headlineInterpretation}`, regular, 7.8, contentWidth - 54);
-  const headlineHeight = Math.max(90, 28 + headlineLines.length * 16 + headlineSummaryLines.length * 11 + headlineInterpretationLines.length * 10 + 8);
+  const headline = reportHeadlineForFindings(report, findings);
+  const headlineLines = wrapMeasured(headline.title, serifBold, 14, contentWidth - 54);
+  const headlineWhyLines = wrapMeasured(headline.why.join(" "), regular, 8.5, contentWidth - 54);
+  const headlineMoneyLines = wrapMeasured(headline.moneyConsequence, regular, 8.5, contentWidth - 54);
+  const headlineParagraphLineHeight = 13.5;
+  const headlineHeight = Math.max(143, 34 + headlineLines.length * 16 + 12 + 7 + 10 + headlineWhyLines.length * headlineParagraphLineHeight + 12 + 7 + 10 + headlineMoneyLines.length * headlineParagraphLineHeight + 8);
   ensureSpace(headlineHeight + 25);
   const headlineTop = y;
   const headlineBottom = y - headlineHeight;
@@ -1735,15 +1805,19 @@ async function createPdf(report) {
     page.drawText(headlineLine, { font: serifBold, size: 14, color: colors.ink, x: margin + 18, y: headlineY });
     headlineY -= 16;
   }
-  headlineY -= 1;
-  for (const summaryLine of headlineSummaryLines) {
+  headlineY -= 12;
+  page.drawText("WHY?", { font: bold, size: 7.1, color: colors.green, x: margin + 18, y: headlineY });
+  headlineY -= 10;
+  for (const summaryLine of headlineWhyLines) {
     page.drawText(summaryLine, { font: regular, size: 8.5, color: colors.soft, x: margin + 18, y: headlineY });
-    headlineY -= 11;
+    headlineY -= headlineParagraphLineHeight;
   }
-  headlineY -= 2;
-  for (const interpretationLine of headlineInterpretationLines) {
-    page.drawText(interpretationLine, { font: regular, size: 7.8, color: colors.ink, x: margin + 18, y: headlineY });
-    headlineY -= 10;
+  headlineY -= 12;
+  page.drawText("WHAT THIS MEANS FOR YOUR MONEY", { font: bold, size: 7.1, color: colors.green, x: margin + 18, y: headlineY });
+  headlineY -= 10;
+  for (const moneyLine of headlineMoneyLines) {
+    page.drawText(moneyLine, { font: regular, size: 8.5, color: colors.ink, x: margin + 18, y: headlineY });
+    headlineY -= headlineParagraphLineHeight;
   }
   page.drawCircle({ x: width - margin - 25, y: headlineTop - 31, size: 13, color: colors.blueSoft, borderColor: colors.ink, borderWidth: 1 });
   line(width - margin - 15, headlineTop - 41, width - margin - 7, headlineTop - 49, colors.signal, 2.4);

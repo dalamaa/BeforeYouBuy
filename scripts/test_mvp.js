@@ -164,6 +164,8 @@ async function main() {
     assert.equal(finding(livePayload.report, "getting-money-back", "recent-selling").resultDetail, "8 buys · 3 sellers reported · $777 volume");
     assert.equal(livePayload.report.lead.label, "Bottom line");
     assert.equal(livePayload.report.lead.title, "High risk — proceed with caution");
+    assert.ok(livePayload.report.lead.why.length <= 2, "bottom-line reasons should stay concise");
+    assert.doesNotMatch(livePayload.report.lead.summary, /does not identify separate people|common control|intent/i);
     assert.match(livePayload.report.lead.summary, /concentrated|trading reserves|developer-linked/i);
     assert.match(livePayload.report.lead.interpretation, /small sale|trading (reserve|money)|initial money/i);
     assert.equal(livePayload.report.nextSteps.length, 1);
@@ -296,6 +298,9 @@ async function main() {
     assert.equal(finding(smallMarket, "sudden-price-loss", "holder-concentration").concernLevel, "heightened");
     assert.notEqual(finding(smallMarket, "sudden-price-loss", "holder-concentration").technical.supporting.find((item) => item.label === "Current token price").value, "$0");
     assert.equal(smallMarket.lead.title, "Avoid this token for now");
+    assert.equal(smallMarket.lead.why[0], "This token has just $0.93 in reported trading reserves and only 2 reported holders.");
+    assert.ok(smallMarket.lead.why.length <= 2, "small-market reasons should stay concise");
+    assert.equal(smallMarket.lead.moneyConsequence, "Even a small investment could be difficult to sell. You may struggle to get your money back.");
 
     const tinyReserve = handler._test.makeReport({
       address: ADDRESS,
@@ -324,7 +329,7 @@ async function main() {
       dataOverrides: { total_reserve_in_usd: "20000" },
     });
     assert.equal(controlOnly.lead.title, "Important control risks identified");
-    assert.match(controlOnly.lead.interpretation, /authorized party can freeze/i);
+    assert.match(controlOnly.lead.interpretation, /control over the token could freeze/i);
 
     const zeroActivity = fixtureReport({
       infoOverrides: { holders: { count: 2, distribution_percentage: { top_10: "100" } }, is_honeypot: "no" },

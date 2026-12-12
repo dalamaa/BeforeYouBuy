@@ -2461,7 +2461,7 @@ h1 {
 
 .report-headline h2 {
   max-width: 35ch;
-  margin: 0 0 7px;
+  margin: 0;
   color: var(--ink);
   font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(1.3rem, 2.2vw, 1.85rem);
@@ -2469,24 +2469,34 @@ h1 {
   line-height: 1.08;
 }
 
-.report-headline-copy > p.report-headline-summary {
-  max-width: 68ch;
-  margin: 0 0 6px;
-  color: var(--ink-soft);
-  font-size: 0.84rem;
-  line-height: 1.45;
+.report-headline-section {
+  margin-top: 14px;
 }
 
-.report-headline-copy > p.report-headline-interpretation {
+.report-headline-section-label {
+  margin: 0 0 4px;
+  color: var(--green);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  text-transform: none;
+}
+
+.report-headline-section > p.report-headline-summary,
+.report-headline-section > p.report-headline-interpretation {
   max-width: 68ch;
   margin: 0;
-  color: var(--ink);
-  font-size: 0.78rem;
-  line-height: 1.4;
+  font-size: 0.84rem;
+  line-height: 1.6;
 }
 
-.report-headline-interpretation strong {
-  font-weight: 650;
+.report-headline-section > p.report-headline-summary {
+  color: var(--ink-soft);
+}
+
+.report-headline-section > p.report-headline-interpretation {
+  color: var(--ink);
 }
 
 .report-inspector {
@@ -2684,12 +2694,9 @@ h1 {
     font-size: 1.35rem;
   }
 
-  .report-headline-copy > p.report-headline-summary {
+  .report-headline-section > p.report-headline-summary,
+  .report-headline-section > p.report-headline-interpretation {
     font-size: 0.8rem;
-  }
-
-  .report-headline-copy > p.report-headline-interpretation {
-    font-size: 0.76rem;
   }
 
   .report-inspector {

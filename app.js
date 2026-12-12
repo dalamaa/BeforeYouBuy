@@ -249,17 +249,20 @@ function findingTopicIcon(id) {
 
 function getReportHeadline(report, findings) {
   const completed = findings.filter((finding) => finding.status !== "unknown").length;
+  const summary = report.lead?.summary || "The available data returned the findings shown below.";
   return {
     label: report.lead?.label || "Bottom line",
     title: report.lead?.title || `${completed} of ${findings.length} checks complete.`,
-    summary: report.lead?.summary || "The available data returned the findings shown below.",
+    summary,
+    why: Array.isArray(report.lead?.why) && report.lead.why.length ? report.lead.why.slice(0, 2) : [summary],
   };
 }
 
 function renderReportHeadline(report, findings) {
   const headline = getReportHeadline(report, findings);
+  const moneyConsequence = report.lead?.moneyConsequence || report.lead?.interpretation || "";
   return `<div class="report-headline">
-    <div class="report-headline-copy"><p class="report-headline-label">${escapeHtml(headline.label)}</p><h2>${escapeHtml(headline.title)}</h2><p class="report-headline-summary"><strong>Why:</strong> ${escapeHtml(headline.summary)}</p>${report.lead?.moneyConsequence || report.lead?.interpretation ? `<p class="report-headline-interpretation"><strong>What this means for your money:</strong> ${escapeHtml(report.lead.moneyConsequence || report.lead.interpretation)}</p>` : ""}</div>
+    <div class="report-headline-copy"><p class="report-headline-label">${escapeHtml(headline.label)}</p><h2>${escapeHtml(headline.title)}</h2><div class="report-headline-section"><p class="report-headline-section-label">Why?</p><p class="report-headline-summary">${escapeHtml(headline.why.join(" "))}</p></div>${moneyConsequence ? `<div class="report-headline-section"><p class="report-headline-section-label">What this means for your money</p><p class="report-headline-interpretation">${escapeHtml(moneyConsequence)}</p></div>` : ""}</div>
     <div class="report-inspector" aria-hidden="true">${renderInspectorMascot()}</div>
   </div>`;
 }
