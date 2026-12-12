@@ -162,9 +162,7 @@ These are real artifacts captured from the application or its verified PDF outpu
 
 *Dated PDF snapshot: the same report is formatted as a readable, portable record.*
 
-![Simulated example report PDF](docs/screenshots/pdf-example-first-page.png)
-
-*Simulated report PDF: judges can inspect the report format without relying on a current market response.*
+The repository also includes a [rendered simulated-report PDF preview](docs/screenshots/pdf-example-first-page.png) for offline inspection.
 
 The browser runtime available for this documentation pass could not capture new screenshots of the live demo navigation strip, share modal, or generated PNG. Those features are implemented and covered by the UI contract, but those three browser-only screenshots remain a submission-day capture item. No broken image links or unverified screenshots are included here.
 
