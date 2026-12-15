@@ -190,7 +190,7 @@ async function main() {
     assert.equal(sampleReport.nextSteps.length, 1);
     assert.equal(finding(sampleReport, "sudden-price-loss", "holder-concentration").technical.source, "Simulated example data");
     assert.deepEqual(sampleReport.limitations, []);
-    assert.equal(sampleReport.disclaimer, "This report summarizes available token data at the time checked. It identifies warning signs but cannot guarantee safety, future value or successful sales.");
+    assert.equal(sampleReport.disclaimer, "This report reflects available data at the time checked. It does not guarantee safety, future value or that you can sell.");
     assert.doesNotMatch(JSON.stringify(sampleReport), /Actual CoinGecko value/);
     assert.doesNotMatch(JSON.stringify(sampleReport), /CoinGecko (recorded|reported|reports|flagged)/);
     assert.doesNotMatch(JSON.stringify(sampleReport), /marked value|seller counts/);

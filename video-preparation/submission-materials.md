@@ -6,6 +6,8 @@
 
 Like a vehicle history check, but for crypto tokens. BeforeYouBuy turns available CoinGecko data for Solana tokens into a clear consumer conclusion: what was found, why it matters, and what it could mean for getting money back.
 
+More information doesn't always lead to better decisions. BeforeYouBuy focuses on the information that matters, explains why it matters and helps ordinary people understand what they're risking.
+
 ## Short description
 
 BeforeYouBuy is a beginner-friendly Solana token check. It examines holder concentration, developer-linked holdings, reported trading reserves, recent buying and selling, mint authority, freeze authority, and CoinGecko’s selling-restriction indicator. It leads with a plain-English bottom line, then provides expandable evidence for readers who want the technical details.

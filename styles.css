@@ -897,6 +897,11 @@ h1 {
   font-size: 0.96rem;
 }
 
+.report-example-note {
+  display: block;
+  margin-top: 12px;
+}
+
 .methodology-details {
   margin: -13px 0 31px;
   border-top: 1px solid var(--line);

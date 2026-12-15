@@ -4,7 +4,7 @@ Target duration: **2:09**. The review cut is a silent screen capture ready for n
 
 | Time | Scene | Visual asset / action | Narration |
 | --- | --- | --- | --- |
-| 00:00–00:12 | Hook | Homepage headline and check form | The familiar-name hook and product promise |
+| 00:00–00:12 | Hook | Homepage headline and check form | The familiar-name hook and consumer promise |
 | 00:12–00:34 | Check | Address entered, live report resolves, Coca-Cola report | Paste an address; CoinGecko evidence becomes a consumer conclusion |
 | 00:34–00:58 | Warning | Coca-Cola bottom line and low-reserve / no-activity findings | $0.93 reserves, one holder, no recent activity, clear avoid conclusion |
 | 00:58–01:18 | Contrast | BONK live report and active market findings | 4,604 sells, 5,547 buys, about $1.25 million reserves |

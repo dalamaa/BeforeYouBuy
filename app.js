@@ -43,7 +43,7 @@ const DEMO_TOKENS = Array.isArray(window.BEFORE_YOU_BUY_DEMO_TOKENS) ? window.BE
 const DEMO_INDEX_BY_ADDRESS = new Map(DEMO_TOKENS.map((token, index) => [token.address, index]));
 
 const MASCOT_STATES = {
-  idle: "Hand me the address.",
+  idle: "Which token are you thinking of buying?",
   checking: "Checking the details…",
   ready: "Here’s what I found.",
 };
@@ -396,7 +396,7 @@ function renderReport(report) {
     </div>
 
     <div class="report-bottom">
-      <p class="report-disclaimer">${escapeHtml(report.disclaimer || "This report summarizes available token data at the time checked. It identifies warning signs but cannot guarantee safety, future value or successful sales.")}</p>
+      <p class="report-disclaimer">${escapeHtml(report.disclaimer || "This report reflects available data at the time checked. It does not guarantee safety, future value or that you can sell.")}</p>
       ${fictional ? `<span class="source-link fictional-source-link">Simulated example data · No live data</span>` : `<a class="source-link" href="${escapeHtml(report.source.attributionUrl)}" target="_blank" rel="noreferrer">Powered by CoinGecko</a>`}
     </div>
   </div>`;
@@ -621,7 +621,7 @@ async function generateShareImage(report) {
   drawCanvasLines(context, report.token.address ? `Address: ${report.token.address}` : "No live address · simulated example", 72, 1087, 900, 24, 2);
   context.fillStyle = colors.soft;
   context.font = "400 16px Arial, sans-serif";
-  drawCanvasLines(context, "Snapshot of available data; it cannot guarantee safety, future value or successful sales.", 72, 1160, 900, 23, 2);
+  drawCanvasLines(context, "Available data at the time checked. It does not guarantee safety, future value or that you can sell.", 72, 1160, 900, 23, 2);
   context.fillStyle = colors.green;
   context.font = "700 17px Arial, sans-serif";
   context.fillText("beforeyoubuy-six.vercel.app", 72, 1240);

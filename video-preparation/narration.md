@@ -6,7 +6,7 @@ Target read time: approximately 2:05 at a calm beginner-friendly pace. The scrip
 
 ### 00:00–00:12 — The hook
 
-A familiar name is not a safety check. BeforeYouBuy checks the evidence behind a token before you risk your money. It is built for people who are new to crypto.
+A familiar name is not a safety check. BeforeYouBuy checks the evidence behind a token before you risk your money. It focuses on the information that matters and explains what it could mean for your money.
 
 ### 00:12–00:34 — The check
 

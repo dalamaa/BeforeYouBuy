@@ -103,6 +103,12 @@ function formatNumber(value) {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(amount);
 }
 
+function formatHolderCount(value) {
+  const amount = numberValue(value);
+  if (amount === null) return "Not reported";
+  return `${formatNumber(amount)} ${amount === 1 ? "holder" : "holders"}`;
+}
+
 function formatPercent(value) {
   const amount = numberValue(value);
   if (amount === null) return "Not reported";
@@ -189,31 +195,31 @@ function statusTone(status, label) {
 const FINDING_PRESENTATION = {
   "freeze-authority": {
     question: "Can someone freeze my tokens?",
-    technicalLabel: "Freeze authority",
+    technicalLabel: "Token control",
   },
   "mint-authority": {
     question: "Can someone create more tokens?",
-    technicalLabel: "Mint authority",
+    technicalLabel: "Token supply",
   },
   "selling-restrictions": {
     question: "Could I be blocked from selling?",
-    technicalLabel: "Honeypot check",
+    technicalLabel: "Selling check",
   },
   "holder-concentration": {
     question: "Do a few wallets control a large share?",
-    technicalLabel: "Holder concentration",
+    technicalLabel: "Ownership",
   },
   "developer-holdings": {
-    question: "How much does the developer hold?",
-    technicalLabel: "Developer holdings",
+    question: "What does a linked address hold?",
+    technicalLabel: "Linked address",
   },
   "pool-reserves": {
     question: "Is there money available for trading?",
-    technicalLabel: "Liquidity / reserves",
+    technicalLabel: "Trading money",
   },
   "recent-selling": {
     question: "Are people actually selling?",
-    technicalLabel: "Selling activity",
+    technicalLabel: "Recent activity",
   },
 };
 
@@ -249,7 +255,7 @@ function findingResult(finding) {
           ? finding.technical.supporting.find((item) => item.label === "Holder count")
           : null;
         return holderCount && hasValue(holderCount.value) && holderCount.value !== "Not reported"
-          ? `${holderCount.value} holders reported`
+          ? `${formatHolderCount(holderCount.value)} reported`
           : "Unknown";
       }
     case "developer-holdings":
@@ -997,9 +1003,9 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional
               ? `${formatNumber(holderCount)} holders are reported; top-10 concentration was not reported.`
             : `The top 10 wallets hold about ${formatPercent(topTen)} of the supply.`,
         summary: holderBaseConcern && concentrationConcern
-          ? `CoinGecko reports only ${formatNumber(holderCount)} holders, with the 10 largest wallet groups holding ${formatPercent(topTen)} of the supply. That is a small reported holder base and concentrated ownership; it does not identify separate people or intent.`
+          ? `CoinGecko reports only ${formatHolderCount(holderCount)}, with the 10 largest wallet groups holding ${formatPercent(topTen)} of the supply. That is a small reported holder base and concentrated ownership; it does not identify separate people or intent.`
           : holderBaseConcern
-            ? `CoinGecko reports only ${formatNumber(holderCount)} holders. That is limited evidence of broad ownership; the count does not identify separate people or common control.`
+            ? `CoinGecko reports only ${formatHolderCount(holderCount)}. That is limited evidence of broad ownership; the count does not identify separate people or common control.`
             : topTenNumber === null
               ? `CoinGecko reports ${formatNumber(holderCount)} holders, but did not report the top-10 share. The available holder count is not enough to identify concentration or common control.`
             : holderMarked
@@ -1315,7 +1321,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional
     sections,
     nextSteps: [assessment.bottomLine],
     limitations: [],
-    disclaimer: "This report summarizes available token data at the time checked. It identifies warning signs but cannot guarantee safety, future value or successful sales.",
+    disclaimer: "This report reflects available data at the time checked. It does not guarantee safety, future value or that you can sell.",
   };
 }
 
@@ -1881,7 +1887,7 @@ async function createPdf(report) {
   ensureSpace(118);
   rule();
   sectionLabel("REPORT NOTE");
-  drawWrapped(report.disclaimer || "This report summarizes available token data at the time checked. It identifies warning signs but cannot guarantee safety, future value or successful sales.", { font: bold, size: 8.2, maxWidth: contentWidth, lineHeight: 11, after: 7 });
+  drawWrapped(report.disclaimer || "This report reflects available data at the time checked. It does not guarantee safety, future value or that you can sell.", { font: bold, size: 8.2, maxWidth: contentWidth, lineHeight: 11, after: 7 });
   const link = report.checkAgainUrl || "";
   const linkText = "Check this token again";
   const linkY = y;
@@ -2104,7 +2110,7 @@ async function createEditorialPdf(report) {
   findings.forEach(drawTechnicalFinding);
   ensureSpace(90);
   sectionLabel("REPORT NOTE");
-  paragraph(report.disclaimer || "This report summarizes available token data at the time checked. It identifies warning signs but cannot guarantee safety, future value or successful sales.", { font: bold, size: 8.2, lineHeight: 11, after: 9 });
+  paragraph(report.disclaimer || "This report reflects available data at the time checked. It does not guarantee safety, future value or that you can sell.", { font: bold, size: 8.2, lineHeight: 11, after: 9 });
   const linkText = "Check this token again";
   page.drawText(linkText, { font: bold, size: 8.2, color: colors.green, x: margin, y });
   addPdfLink(page, document, linkText, margin, y - 2, bold.widthOfTextAtSize(linkText, 8.2), 12, report.checkAgainUrl || "");

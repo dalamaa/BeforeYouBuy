@@ -4,6 +4,8 @@
 
 Like a vehicle history check, but for crypto tokens.
 
+More information doesn't always lead to better decisions. BeforeYouBuy focuses on the information that matters, explains why it matters and helps ordinary people understand what they're risking.
+
 Understand what could go wrong before buying — no crypto expertise needed.
 
 [Live application](https://beforeyoubuy-six.vercel.app/) · [Interactive live demo](https://beforeyoubuy-six.vercel.app/demo/) · [Example report](https://beforeyoubuy-six.vercel.app/sample-report.html) · Demo video: pending public recording
@@ -311,4 +313,4 @@ Remaining submission items:
 - [Errors and rate limits](https://docs.coingecko.com/docs/errors-and-rate-limits)
 - [CoinGecko attribution guide](https://brand.coingecko.com/)
 
-**Disclaimer:** BeforeYouBuy summarizes available CoinGecko data at the time of a check; it is not financial advice and cannot guarantee safety, value, or successful selling.
+**Disclaimer:** BeforeYouBuy reflects available CoinGecko data at the time of a check. It does not guarantee safety, future value or that you can sell.
