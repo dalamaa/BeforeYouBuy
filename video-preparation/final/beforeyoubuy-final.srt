@@ -1,169 +1,127 @@
 1
-00:00:00,000 --> 00:00:05,012
-Imagine buying a cryptocurrency today, only to discover tomorrow
-that you can't sell it.
+00:00:00,000 --> 00:00:04,146
+Imagine buying a cryptocurrency today, only to discover tomorrow that you can't sell it.
 
 2
-00:00:05,012 --> 00:00:08,354
+00:00:04,396 --> 00:00:07,061
 Would you have bought it if you had known?
 
 3
-00:00:08,354 --> 00:00:17,710
-Your grandmother, a plumber looking to make some extra money, or a
-friend investing their savings shouldn't need to become crypto
-experts to spot the warning signs.
+00:00:07,061 --> 00:00:09,883
+Maybe it's your grandmother acting on a friend's recommendation.
 
 4
-00:00:17,710 --> 00:00:19,715
-That's why we built BeforeYouBuy.
+00:00:10,133 --> 00:00:13,267
+Maybe it's a plumber looking to earn some extra money.
 
 5
-00:00:19,715 --> 00:00:21,052
-No complicated charts.
+00:00:13,517 --> 00:00:16,652
+Or a small business owner hoping to grow their savings.
 
 6
-00:00:21,052 --> 00:00:22,388
-No information overload.
+00:00:16,902 --> 00:00:21,291
+None of them should need to become crypto experts to understand what they're risking.
 
 7
-00:00:22,388 --> 00:00:24,059
-No confusing risk scores.
+00:00:21,291 --> 00:00:23,475
+That's why we built BeforeYouBuy.
 
 8
-00:00:24,059 --> 00:00:28,069
-Just the information that matters, in a language everyone can
-understand.
+00:00:23,725 --> 00:00:28,095
+No complicated charts. No information overload. No confusing risk scores.
 
 9
-00:00:28,069 --> 00:00:29,551
-Now meet BeforeYouBuy.
+00:00:28,345 --> 00:00:32,277
+Just the information that matters, explained in everyday language.
 
 10
-00:00:29,551 --> 00:00:31,773
-Paste a Solana token address.
+00:00:32,277 --> 00:00:37,305
+Paste a Solana token address. No wallet, no account, and no crypto expertise required.
 
 11
-00:00:31,773 --> 00:00:35,478
-No wallet, no account, and no crypto expertise required.
+00:00:37,555 --> 00:00:41,506
+Think of it as a vehicle history check, but for crypto.
 
 12
-00:00:35,478 --> 00:00:39,924
-The homepage keeps the job simple: one check, one clear answer.
+00:00:41,756 --> 00:00:48,939
+Run one check and get a clear answer. CoinGecko provides the evidence. BeforeYouBuy explains what it means for your money.
 
 13
-00:00:39,924 --> 00:00:43,258
-CoinGecko supplies the live evidence behind the report.
-
-14
-00:00:43,258 --> 00:00:46,268
+00:00:48,939 --> 00:00:51,707
 Here, the report starts with the bottom line.
 
+14
+00:00:51,957 --> 00:01:00,609
+This Coca-Cola-named token has just ninety-three cents in reported trading reserves, one reported holder, and no purchases, sales, or trading volume in the last day.
+
 15
-00:00:46,268 --> 00:00:54,965
-This Coca-Cola-named token has just ninety-three cents in reported
-trading reserves, one reported holder, and no purchases, sales, or
-trading volume in the last day.
+00:01:00,859 --> 00:01:07,435
+With no activity, you may not find a buyer when you need to sell. Avoid this token for now.
 
 16
-00:00:54,965 --> 00:00:59,982
-With no activity, you may not find a buyer when you need to sell.
+00:01:07,435 --> 00:01:10,311
+More information doesn't always lead to better decisions.
 
 17
-00:00:59,982 --> 00:01:01,989
-Avoid this token for now.
+00:01:10,561 --> 00:01:17,391
+Compare that with BONK: thousands of token sales and about one point two five million dollars in reported reserves.
 
 18
-00:01:01,989 --> 00:01:03,559
-Compare that with BONK.
+00:01:17,641 --> 00:01:25,909
+That shows an active market at the time checked, and no major concerns were found. The conclusion is clear without a confusing score.
 
 19
-00:01:03,559 --> 00:01:09,525
-The report shows thousands of token sales and about one point two
-five million dollars in reported reserves.
+00:01:25,909 --> 00:01:29,261
+USDC shows why activity is not the whole story.
 
 20
-00:01:09,525 --> 00:01:14,549
-That is a working market at the time checked, and no major concerns
-were found.
+00:01:29,511 --> 00:01:35,469
+The market is active, but someone has permission to freeze token accounts or create more tokens.
 
 21
-00:01:14,549 --> 00:01:19,887
-The conclusion is simple because the question is simple: is there a
-market to sell into?
+00:01:35,719 --> 00:01:42,421
+That could stop you transferring or selling, or reduce your share of the supply. Important control risks identified.
 
 22
-00:01:19,887 --> 00:01:23,706
-USDC shows why more activity is not the whole story.
+00:01:42,421 --> 00:01:44,701
+Open a finding if you want the detail.
 
 23
-00:01:23,706 --> 00:01:29,608
-The market is active, but someone has permission to freeze token
-accounts or create more tokens.
+00:01:44,951 --> 00:01:48,941
+You can see the CoinGecko value, the field checked, and how fresh it is.
 
 24
-00:01:29,608 --> 00:01:34,815
-That could stop you transferring or selling, or reduce your share of
-the supply.
+00:01:49,191 --> 00:01:52,896
+The evidence is there when you want it, but the decision stays simple.
 
 25
-00:01:34,815 --> 00:01:38,981
-The report puts that consequence up front: important control risks
-identified.
+00:01:52,896 --> 00:01:58,591
+Keep your findings, share them with someone you care about, or let them check the token for themselves.
 
 26
-00:01:38,981 --> 00:01:41,673
-If you want the detail, open a finding.
+00:01:58,841 --> 00:02:02,005
+What you discover could help someone avoid a costly mistake.
 
 27
-00:01:41,673 --> 00:01:47,656
-You can see the CoinGecko value, the field checked, how fresh it is,
-and the rule behind the conclusion.
-
-28
-00:01:47,656 --> 00:01:52,442
-The evidence is available when wanted; it never gets in the way of
-the decision.
-
-29
-00:01:52,442 --> 00:01:58,027
-Keep the result as a PDF or PNG, or share it with friends, family,
-and loved ones.
-
-30
-00:01:58,027 --> 00:02:02,682
-They can check the same token before they buy, and avoid a costly
-mistake.
-
-31
-00:02:02,682 --> 00:02:06,280
+00:02:02,005 --> 00:02:05,494
 We didn't set out to build another complicated crypto dashboard.
 
-32
-00:02:06,280 --> 00:02:12,168
-We built something you, your friends and your family can turn to
-whenever someone recommends a token.
+28
+00:02:05,744 --> 00:02:11,675
+We built something you, your friends and your family can turn to whenever someone recommends a token.
 
-33
-00:02:12,168 --> 00:02:13,150
-One purpose.
+29
+00:02:11,925 --> 00:02:14,018
+One purpose. No clutter. No confusion.
 
-34
-00:02:13,150 --> 00:02:14,131
-No clutter.
+30
+00:02:14,268 --> 00:02:18,803
+Powered by CoinGecko, BeforeYouBuy shows you what matters and explains why it matters.
 
-35
-00:02:14,131 --> 00:02:15,112
-No confusion.
-
-36
-00:02:15,112 --> 00:02:19,692
-Powered by CoinGecko, BeforeYouBuy shows you what matters and
-explains why it matters.
-
-37
-00:02:19,692 --> 00:02:20,346
+31
+00:02:19,053 --> 00:02:19,402
 BeforeYouBuy.
 
-38
-00:02:20,346 --> 00:02:23,290
+32
+00:02:19,652 --> 00:02:22,443
 Check the token before you risk your money.
