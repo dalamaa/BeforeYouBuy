@@ -8,7 +8,7 @@ More information doesn't always lead to better decisions. BeforeYouBuy focuses o
 
 Understand what could go wrong before buying — no crypto expertise needed.
 
-[Live application](https://beforeyoubuy-six.vercel.app/) · [Interactive live demo](https://beforeyoubuy-six.vercel.app/demo/) · [Example report](https://beforeyoubuy-six.vercel.app/sample-report.html) · Demo video: public link pending
+[Live application](https://beforeyoubuy-six.vercel.app/) · [Interactive live demo](https://beforeyoubuy-six.vercel.app/demo/) · [Example report](https://beforeyoubuy-six.vercel.app/sample-report.html) · [Demo video](https://youtu.be/ekW-cXa8YSM)
 
 **CoinGecko Long Tail Hackathon · Consumer Apps track · Individual submission**
 
@@ -301,7 +301,6 @@ The repository history shows the submission feature set being built on **Decembe
 
 Remaining submission items:
 
-- Publish the final 2:51 demo video to a public viewer link (YouTube, Loom, or X), then replace “Demo video: public link pending” above with that URL.
 - Complete the official submission form and confirm any identity, eligibility, or deadline details shown there.
 
 ## CoinGecko references
