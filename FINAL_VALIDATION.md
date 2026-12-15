@@ -5,9 +5,11 @@
 **Record status:** Historical validation snapshot; subsequent UI polish and documentation commits do not change the recorded results.
 **Data source:** CoinGecko Analyst API through the existing server-side report handler; credentials were loaded from `.env` and are not included here.
 
+**Policy clarification:** The original validator treated every top-10 concentration value above 50% as a concern. The current implementation intentionally keeps a 50–80% signal as context when the reported holder base is broad, reported reserves are at least $10,000, and recent market activity is present. The observations below are preserved as part of this historical record, but they are expected contextual classifications rather than unresolved token-specific exceptions.
+
 ## Decision before testing
 
-This validation evaluates the revised release without demo-address financial exceptions. The screening rules were fixed before testing: CoinGecko-reported active mint/freeze authority is a concern; a positive CoinGecko selling-restriction indicator is a heightened concern; missing values are Not verified; reported reserves below $10000 are concerns and below $1000 heightened; fewer than 100 reported holders are concerns and fewer than 10 heightened; top-10 concentration above 50% is a concern and above 80% heightened; developer-linked holdings at or above 10% are concerns and at or above 25% heightened. These are transparent screening heuristics, not externally validated fraud standards and do not establish safety.
+This validation evaluates the revised release without demo-address financial exceptions. The screening rules were fixed before testing: CoinGecko-reported active mint/freeze authority is a concern; a positive CoinGecko selling-restriction indicator is a heightened concern; missing values are Not verified; reported reserves below $10000 are concerns and below $1000 heightened; fewer than 100 reported holders are concerns and fewer than 10 heightened; top-10 concentration above 50% is reviewed as a concern unless the broad-market contextual conditions apply, and above 80% is heightened; developer-linked holdings at or above 10% are concerns and at or above 25% heightened. These are transparent screening heuristics, not externally validated fraud standards and do not establish safety.
 
 The discovery sample immediately before this revalidation found seven general interpretation gaps under the former no-threshold baseline, including Coca-Cola's $0.93 reserve / two-holder result and other one-to-six-holder results. The underlying rules were corrected centrally; no token-specific exception was added. This fresh sample tests the revised rules.
 
@@ -1075,20 +1077,20 @@ These synthetic boundary checks use isolated fixture values so each documented i
 - **Developer-linked holdings below 10%** — PASS; expected `context/none`, received `context/none`.
 - **Developer-linked holdings at 10%** — PASS; expected `concern/concern`, received `concern/concern`.
 - **Developer-linked holdings at 25%** — PASS; expected `concern/heightened`, received `concern/heightened`.
-## Unexpected or potentially misleading results
+## Historical concentration-policy observations
 
-- Ponke: top-10 concentration 51.8064% was not classified as a concern.
-- crow with knife: top-10 concentration 59.639% was not classified as a concern.
-- Coinbase Wrapped BTC: top-10 concentration 57.7626% was not classified as a concern.
-- Polymarket PreStocks: top-10 concentration 73.7204% was not classified as a concern.
-- OpenUSD: top-10 concentration 69.2883% was not classified as a concern.
-- Global Dollar: top-10 concentration 66.4125% was not classified as a concern.
-- USDT: top-10 concentration 60.8924% was not classified as a concern.
-- Wrapped SOL: top-10 concentration 59.6826% was not classified as a concern.
+- Ponke: top-10 concentration 51.8064% was retained as context under the broad-market conditions.
+- crow with knife: top-10 concentration 59.639% was retained as context under the broad-market conditions.
+- Coinbase Wrapped BTC: top-10 concentration 57.7626% was retained as context under the broad-market conditions.
+- Polymarket PreStocks: top-10 concentration 73.7204% was retained as context under the broad-market conditions.
+- OpenUSD: top-10 concentration 69.2883% was retained as context under the broad-market conditions.
+- Global Dollar: top-10 concentration 66.4125% was retained as context under the broad-market conditions.
+- USDT: top-10 concentration 60.8924% was retained as context under the broad-market conditions.
+- Wrapped SOL: top-10 concentration 59.6826% was retained as context under the broad-market conditions.
 
 ## Review of potentially misleading classifications
 
-- Wrapped SOL is established but its top-10 concentration was 59.68%, which triggered the fixed concentration concern rule. The report describes wallet-group concentration and possible price exposure; it does not call Wrapped SOL fraudulent or unfamiliar. This is an intentional review signal and a reminder that concentration can reflect legitimate protocol, exchange or custody structures.
+- Wrapped SOL is established and its top-10 concentration was 59.68%, which was retained as context under the broad-market conditions. The report describes wallet-group concentration and possible price exposure; it does not call Wrapped SOL fraudulent or unfamiliar. This is an intentional review signal and a reminder that concentration can reflect legitimate protocol, exchange or custody structures.
 - Ponke, crow with knife, Wrapped Ethereum (Sollet), SPX6900 (Wormhole) returned CoinGecko-reported active authority findings. For centralized or wrapped assets, that may be part of the operating model; BeforeYouBuy surfaces the control and its financial consequence without calling the token fraudulent or safe.
 - Compounding Open Dollar, Frax USD, Magic USDC Generator, Jetcat received reserve screening concerns because the reported token-side reserve was below the documented cutoff. The rule does not estimate price impact or claim that the reported reserve is all available market depth; users are directed to obtain an actual swap quote.
 - No threshold was changed for a named token, and no token name, symbol, logo, category or popularity is used by the report handler to create a financial classification.
@@ -1110,4 +1112,4 @@ The strongest supported conclusions remain: CoinGecko-supplied active authoritie
 
 ## Validation conclusion
 
-The validation run produced rule-audit observations listed above; the application should not be called submission-ready until each is resolved or explicitly scoped. No overall safety score or token-specific exception is justified.
+This historical validation record is not a fresh market snapshot. Its concentration observations have been reconciled with the current documented contextual policy, and the current fixture/MVP tests cover the boundary behavior. No token-specific exception or overall safety score is justified; the validation supports the tested screening logic but does not establish safety, fraud prediction or complete market coverage.

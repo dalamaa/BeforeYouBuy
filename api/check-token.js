@@ -1017,7 +1017,7 @@ function makeReport({ address, info, data, checkedAt, checkAgainUrl, isFictional
           field: "data.attributes.holders.distribution_percentage.top_10",
           source: sourceInfo,
           freshness: infoFreshness,
-          interpretation: `CoinGecko reports the percentage of supply held by the ten largest wallet groups it counted. BeforeYouBuy flags above ${SCREENING_RULES.topTenConcentrationConcernPct}% as a concern and above ${SCREENING_RULES.topTenConcentrationHeightenedPct}% as heightened; it also flags below ${SCREENING_RULES.holderCountConcern} reported holders as a concern and below ${SCREENING_RULES.holderCountHeightened} as heightened. These are screening heuristics, not proof of common control or fraud.`,
+          interpretation: `CoinGecko reports the percentage of supply held by the ten largest wallet groups it counted. BeforeYouBuy reviews above ${SCREENING_RULES.topTenConcentrationConcernPct}% as a concentration signal and treats above ${SCREENING_RULES.topTenConcentrationHeightenedPct}% as heightened; a 50–80% signal can remain context when the reported holder base is broad, reported reserves are substantial, and recent market activity is present. It also flags below ${SCREENING_RULES.holderCountConcern} reported holders as a concern and below ${SCREENING_RULES.holderCountHeightened} as heightened. These are screening heuristics, not proof of common control or fraud.`,
           limitations: "The top-10 figure can include exchanges, liquidity pools, burn addresses, or other grouped wallets. It shows concentration, not intent. A small reported holder count also does not prove that the wallets belong to separate people.",
           docsUrl: COINGECKO_INFO_DOCS,
           supporting: [

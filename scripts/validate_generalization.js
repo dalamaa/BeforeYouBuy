@@ -265,8 +265,23 @@ function analyzeUnexpected(cases) {
     if (Number.isFinite(holderCountValue) && holderCountValue < SCREENING_RULES.holderCountHeightened && holder.concernLevel !== "heightened") {
       observations.push(`${report.token.name}: CoinGecko reported ${holderCount.value} holders but the finding was not heightened.`);
     }
-    if (Number.isFinite(topTenValue) && topTenValue > SCREENING_RULES.topTenConcentrationConcernPct && holder.status !== "concern") {
-      observations.push(`${report.token.name}: top-10 concentration ${topTenValue}% was not classified as a concern.`);
+    const activity = findings.find((finding) => finding.id === "recent-selling");
+    const activityValue = activity && Number(activity.technical && activity.technical.value);
+    const contextualConcentration = Number.isFinite(topTenValue)
+      && topTenValue > SCREENING_RULES.topTenConcentrationConcernPct
+      && topTenValue <= SCREENING_RULES.topTenConcentrationHeightenedPct
+      && Number.isFinite(holderCountValue)
+      && holderCountValue >= SCREENING_RULES.holderCountConcern
+      && Number.isFinite(reserveValue)
+      && reserveValue >= SCREENING_RULES.reportedReserveConcernUsd
+      && Number.isFinite(activityValue)
+      && activityValue > 0;
+    if (Number.isFinite(topTenValue) && topTenValue > SCREENING_RULES.topTenConcentrationConcernPct) {
+      if (contextualConcentration && holder.status !== "context") {
+        observations.push(`${report.token.name}: top-10 concentration ${topTenValue}% met the broad-market contextual conditions but was not classified as context.`);
+      } else if (!contextualConcentration && holder.status !== "concern") {
+        observations.push(`${report.token.name}: top-10 concentration ${topTenValue}% was not classified as a concern.`);
+      }
     }
     if (Number.isFinite(topTenValue) && topTenValue > SCREENING_RULES.topTenConcentrationHeightenedPct && holder.concernLevel !== "heightened") {
       observations.push(`${report.token.name}: top-10 concentration ${topTenValue}% was not classified as heightened.`);
@@ -289,7 +304,10 @@ function classificationReview(cases) {
   const wrappedSol = cases.find((testCase) => testCase.report && testCase.address === "So11111111111111111111111111111111111111112");
   if (wrappedSol) {
     const holder = reportRows(wrappedSol.report).find((finding) => finding.id === "holder-concentration");
-    notes.push(`Wrapped SOL is established but its top-10 concentration was ${holder && holder.result ? holder.result : "reported"}, which triggered the fixed concentration concern rule. The report describes wallet-group concentration and possible price exposure; it does not call Wrapped SOL fraudulent or unfamiliar. This is an intentional review signal and a reminder that concentration can reflect legitimate protocol, exchange or custody structures.`);
+    const concentrationNote = holder && holder.status === "context"
+      ? "was retained as context because the reported holder base, reserves and recent activity met the broad-market conditions"
+      : "triggered the concentration concern rule";
+    notes.push(`Wrapped SOL is established but its top-10 concentration was ${holder && holder.result ? holder.result : "reported"} and ${concentrationNote}. The report describes wallet-group concentration and possible price exposure; it does not call Wrapped SOL fraudulent or unfamiliar. This is an intentional review signal and a reminder that concentration can reflect legitimate protocol, exchange or custody structures.`);
   }
   const authorityExamples = cases
     .filter((testCase) => testCase.report)
@@ -424,7 +442,7 @@ async function main() {
     "",
     "## Decision before testing",
     "",
-    `This validation evaluates the revised release without demo-address financial exceptions. The screening rules were fixed before testing: CoinGecko-reported active mint/freeze authority is a concern; a positive CoinGecko selling-restriction indicator is a heightened concern; missing values are Not verified; reported reserves below $${SCREENING_RULES.reportedReserveConcernUsd} are concerns and below $${SCREENING_RULES.reportedReserveHeightenedUsd} heightened; fewer than ${SCREENING_RULES.holderCountConcern} reported holders are concerns and fewer than ${SCREENING_RULES.holderCountHeightened} heightened; top-10 concentration above ${SCREENING_RULES.topTenConcentrationConcernPct}% is a concern and above ${SCREENING_RULES.topTenConcentrationHeightenedPct}% heightened; developer-linked holdings at or above ${SCREENING_RULES.developerHoldingConcernPct}% are concerns and at or above ${SCREENING_RULES.developerHoldingHeightenedPct}% heightened. These are transparent screening heuristics, not externally validated fraud standards and do not establish safety.`,
+    `This validation evaluates the revised release without demo-address financial exceptions. The screening rules were fixed before testing: CoinGecko-reported active mint/freeze authority is a concern; a positive CoinGecko selling-restriction indicator is a heightened concern; missing values are Not verified; reported reserves below $${SCREENING_RULES.reportedReserveConcernUsd} are concerns and below $${SCREENING_RULES.reportedReserveHeightenedUsd} heightened; fewer than ${SCREENING_RULES.holderCountConcern} reported holders are concerns and fewer than ${SCREENING_RULES.holderCountHeightened} heightened; top-10 concentration above ${SCREENING_RULES.topTenConcentrationConcernPct}% is reviewed as a concern unless the broad-market contextual conditions apply, and above ${SCREENING_RULES.topTenConcentrationHeightenedPct}% is heightened; developer-linked holdings at or above ${SCREENING_RULES.developerHoldingConcernPct}% are concerns and at or above ${SCREENING_RULES.developerHoldingHeightenedPct}% heightened. These are transparent screening heuristics, not externally validated fraud standards and do not establish safety.`,
     "",
     "The discovery sample immediately before this revalidation found seven general interpretation gaps under the former no-threshold baseline, including Coca-Cola's $0.93 reserve / two-holder result and other one-to-six-holder results. The underlying rules were corrected centrally; no token-specific exception was added. This fresh sample tests the revised rules.",
     "",

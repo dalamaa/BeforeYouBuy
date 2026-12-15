@@ -8,9 +8,9 @@ More information doesn't always lead to better decisions. BeforeYouBuy focuses o
 
 Understand what could go wrong before buying — no crypto expertise needed.
 
-[Live application](https://beforeyoubuy-six.vercel.app/) · [Interactive live demo](https://beforeyoubuy-six.vercel.app/demo/) · [Example report](https://beforeyoubuy-six.vercel.app/sample-report.html) · Demo video: pending public recording
+[Live application](https://beforeyoubuy-six.vercel.app/) · [Interactive live demo](https://beforeyoubuy-six.vercel.app/demo/) · [Example report](https://beforeyoubuy-six.vercel.app/sample-report.html) · Demo video: public link pending
 
-**CoinGecko Long Tail Hackathon · Consumer Apps track**
+**CoinGecko Long Tail Hackathon · Consumer Apps track · Individual submission**
 
 ![BeforeYouBuy homepage](docs/screenshots/homepage-check-token.png)
 
@@ -166,7 +166,7 @@ These are real artifacts captured from the application or its verified PDF outpu
 
 *Simulated example: the same short summary structure works for a different risk condition.*
 
-The repository also includes the [current downloaded PDF preview](docs/screenshots/pdf-coca-current-first-page.png), [generated PNG summary](docs/screenshots/png-coca-current.png), and [sharing modal capture](docs/screenshots/share-modal-current.png). The complete numbered capture package, video review cut, narration, timeline, and manifest are in [`video-preparation/`](video-preparation/).
+The repository also includes the [current downloaded PDF preview](docs/screenshots/pdf-coca-current-first-page.png), [generated PNG summary](docs/screenshots/png-coca-current.png), and [sharing modal capture](docs/screenshots/share-modal-current.png).
 
 These artifacts were captured from the deployed application on December 15, 2026. Live values are time-sensitive; the screenshots document the product’s current behavior, not permanent token conclusions.
 
@@ -275,7 +275,7 @@ BeforeYouBuy uses transparent provisional screening rules to decide which eviden
 
 - reported reserves below **$10,000**; heightened below **$1,000**;
 - fewer than **100** reported holders; heightened below **10**;
-- top-10 concentration above **50%**; heightened above **80%**;
+- top-10 concentration above **50%** is reviewed; above **80%** is heightened. A 50–80% signal can remain context when the reported holder base is broad, reported reserves are substantial, and recent market activity is present;
 - developer-linked holdings at or above **10%**; heightened at or above **25%**;
 - an active mint authority, active freeze authority, or positive selling-restriction indicator reported by CoinGecko.
 
@@ -301,8 +301,7 @@ The repository history shows the submission feature set being built on **Decembe
 
 Remaining submission items:
 
-- Record and publish a demo video of up to three minutes, then replace “Demo video: pending public recording” at the top of this README with the public link.
-- Capture browser screenshots of the final homepage, live demo/navigation, share modal, and generated PNG; the README already includes the verified PDF previews and available report artifact.
+- Publish the final 2:51 demo video to a public viewer link (YouTube, Loom, or X), then replace “Demo video: public link pending” above with that URL.
 - Complete the official submission form and confirm any identity, eligibility, or deadline details shown there.
 
 ## CoinGecko references
