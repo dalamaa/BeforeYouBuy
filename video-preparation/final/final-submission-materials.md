@@ -3,10 +3,10 @@
 ## Final video package
 
 - Video: `beforeyoubuy-final.mp4`
-- Duration: 2:18.200 (138.200 seconds)
-- Video: 1920×1080 H.264, 25 fps, 4:2:0
+- Duration: 2:23.300 (143.300 seconds)
+- Video: 1920×1080 H.264 High Profile, 25 fps, 4:2:0, CRF 16, slow preset
 - Audio: narrated AAC, 48 kHz mono
-- Subtitles: English soft subtitle track included in the MP4 and supplied separately as `beforeyoubuy-final.srt`
+- Subtitles: no embedded or burned-in subtitles; synchronized optional captions supplied separately as `beforeyoubuy-final.srt`
 - Thumbnail: `beforeyoubuy-final-thumbnail.png` (1280×720)
 - Transcript: `narration-transcript.md`
 - YouTube title: `youtube-title.txt`
@@ -24,9 +24,10 @@ The video is ready for manual YouTube upload. It has not been published automati
 
 ## Verification
 
-- Confirmed the final MP4 is 1920×1080 and 138.200 seconds, with audio and subtitles ending at 138.167 seconds.
-- Confirmed the MP4 contains H.264 video, AAC narration, and an English subtitle track.
+- Confirmed the final MP4 is 1920×1080 and below three minutes, with the narrated streams ending together.
+- Confirmed the MP4 contains H.264 High Profile video and AAC narration, with no subtitle stream.
 - Decoded the final render without an ffmpeg error.
-- Inspected representative frames across the opening, Coca-Cola report, BONK report, USDC control findings, expanded evidence, sharing flow, and closing frame.
+- Inspected representative frames across the revised warning-first opening, homepage/check flow, Coca-Cola report, BONK report, USDC control findings, expanded evidence, sharing flow, and branded closing URL.
+- Confirmed the standalone SRT is synchronized to the revised narration and is not present in the MP4.
 - Confirmed the thumbnail is 1280×720 and uses the real Coca-Cola report verdict.
 - No application source files were changed for video production.

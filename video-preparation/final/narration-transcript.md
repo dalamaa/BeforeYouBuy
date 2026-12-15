@@ -1,17 +1,17 @@
-# BeforeYouBuy final video narration
+# BeforeYouBuy corrected video narration
 
-Crypto isn't just for traders and technology experts. It could be your grandmother who's heard about a promising token from a friend, a plumber looking to make extra money, or someone simply looking for a better financial future. They shouldn't need complicated charts or technical terms to know what they're risking. That's why we built BeforeYouBuy.
+Imagine buying a cryptocurrency today, only to discover tomorrow that you can't sell it. Would you have bought it if you had known? Your grandmother, a plumber looking to make some extra money, or a friend investing their savings shouldn't need to become crypto experts to spot the warning signs. That's why we built BeforeYouBuy. No complicated charts. No information overload. No confusing risk scores. Just the information that matters, in a language everyone can understand.
 
-Paste a Solana token address. No wallet, no account, and no crypto knowledge required. CoinGecko supplies the live evidence — market activity, holders, reserves, and token controls. BeforeYouBuy turns those signals into a plain-language answer about your money.
+Now meet BeforeYouBuy. Paste a Solana token address. No wallet, no account, and no crypto expertise required. The homepage keeps the job simple: one check, one clear answer. CoinGecko supplies the live evidence behind the report.
 
-Look at this Coca-Cola-named token. A familiar name is not proof of a connection. The report shows just ninety-three cents in reported trading reserves, one reported holder, and no purchases, sales, or trading volume in the last day. With no activity, you may not find a buyer when you need to sell. The bottom line: avoid this token for now.
+Here, the report starts with the bottom line. This Coca-Cola-named token has just ninety-three cents in reported trading reserves, one reported holder, and no purchases, sales, or trading volume in the last day. With no activity, you may not find a buyer when you need to sell. Avoid this token for now.
 
-Now compare it with BONK. This report records four thousand eight hundred twenty-four token sales and about one point two five million dollars in reported reserves. That is a working market at the time checked, and no major concerns were found. Notice the difference: a familiar name tells you little; the evidence tells you whether there is a market to sell into.
+Compare that with BONK. The report shows thousands of token sales and about one point two five million dollars in reported reserves. That is a working market at the time checked, and no major concerns were found. The conclusion is simple because the question is simple: is there a market to sell into?
 
-USDC shows why activity alone isn't enough. The market is active, but the token's freeze and mint authorities are active too. Someone with control could stop transfers or create more tokens, reducing your share. For your money, that could mean being unable to move or sell what you bought. The bottom line: important control risks identified.
+USDC shows why more activity is not the whole story. The market is active, but someone has permission to freeze token accounts or create more tokens. That could stop you transferring or selling, or reduce your share of the supply. The report puts that consequence up front: important control risks identified.
 
-Open a finding and the evidence is still there when you want it: the CoinGecko value, the field checked, how fresh it is, and the rule behind the conclusion. Technical detail supports the decision; it does not bury it.
+If you want the detail, open a finding. You can see the CoinGecko value, the field checked, how fresh it is, and the rule behind the conclusion. The evidence is available when wanted; it never gets in the way of the decision.
 
-Keep the result as a PDF or PNG, or share the findings with friends, family, and loved ones. They can check the same token and avoid a costly mistake before they buy.
+Keep the result as a PDF or PNG, or share it with friends, family, and loved ones. They can check the same token before they buy, and avoid a costly mistake.
 
-More information does not always lead to better decisions. BeforeYouBuy shows you what matters and explains what it means for your money. Check the token before you risk your money. This is a current evidence check, not a promise about the future.
+We didn't set out to build another complicated crypto dashboard. We built something you, your friends and your family can turn to whenever someone recommends a token. One purpose. No clutter. No confusion. Powered by CoinGecko, BeforeYouBuy shows you what matters and explains why it matters. BeforeYouBuy. Check the token before you risk your money.
