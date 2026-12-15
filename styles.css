@@ -886,6 +886,7 @@ h1 {
   margin-bottom: 43px;
 }
 
+.report-intro h1,
 .report-intro h2 {
   max-width: 16ch;
 }
