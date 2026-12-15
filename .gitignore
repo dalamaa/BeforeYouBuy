@@ -8,3 +8,8 @@ node_modules/
 tmp/
 output/
 .DS_Store
+
+# Keep the large raw browser capture and intermediate edit segments local.
+video-preparation/recordings/beforeyoubuy-demo.webm
+video-preparation/recordings/review-segments/
+video-preparation/contact-sheets/video-frames/

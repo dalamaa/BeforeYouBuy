@@ -98,9 +98,11 @@ Open the [live demo](https://beforeyoubuy-six.vercel.app/demo/) to run these exa
 
 ## How CoinGecko powers BeforeYouBuy
 
-> **CoinGecko is not a logo added to the interface. CoinGecko data is the evidence the product turns into a consumer decision.**
+> **CoinGecko provides the evidence. BeforeYouBuy explains what it means for your money.**
 
 BeforeYouBuy calls CoinGecko’s on-chain Solana endpoints from the server. The API key stays server-side. The browser receives a normalized report, not the credential.
+
+Without CoinGecko’s live on-chain endpoints, BeforeYouBuy cannot produce the current market, ownership, authority, or selling-restriction evidence that drives its report.
 
 ### Endpoints
 
@@ -150,21 +152,21 @@ CoinGecko data can support useful consumer conclusions without pretending to pre
 
 These are real artifacts captured from the application or its verified PDF output. The PDF previews are rendered from generated PDFs and inspected at full page size.
 
-![Coca-Cola serious report PDF](docs/screenshots/pdf-coca-serious-first-page.png)
+![Current Coca-Cola live report](docs/screenshots/report-coca-serious-current.png)
 
-*Serious report: the first page leads with “Avoid this token for now,” the evidence behind it, and the money consequence.*
+*Current live report: “Avoid this token for now” is followed by the evidence and the money consequence.*
 
-![BONK reassuring report](docs/screenshots/report-bonk-reassuring.png)
+![Current BONK reassuring report](docs/screenshots/report-bonk-reassuring-current.png)
 
-*Reassuring report: available checks are presented as positive context while an unanswered selling-restriction check remains visible.*
+*Contrasting live report: recent activity and reported reserves are presented as positive context while an unanswered selling-restriction check remains visible.*
 
-![BONK reassuring PDF](docs/screenshots/pdf-bonk-reassuring-first-page.png)
+![Current simulated example report](docs/screenshots/sample-report-current.png)
 
-*Dated PDF snapshot: the same report is formatted as a readable, portable record.*
+*Simulated example: the same short summary structure works for a different risk condition.*
 
-The repository also includes a [rendered simulated-report PDF preview](docs/screenshots/pdf-example-first-page.png) for offline inspection.
+The repository also includes the [current downloaded PDF preview](docs/screenshots/pdf-coca-current-first-page.png), [generated PNG summary](docs/screenshots/png-coca-current.png), and [sharing modal capture](docs/screenshots/share-modal-current.png). The complete numbered capture package, video review cut, narration, timeline, and manifest are in [`video-preparation/`](video-preparation/).
 
-The browser runtime available for this documentation pass could not capture new screenshots of the live demo navigation strip, share modal, or generated PNG. Those features are implemented and covered by the UI contract, but those three browser-only screenshots remain a submission-day capture item. No broken image links or unverified screenshots are included here.
+These artifacts were captured from the deployed application on December 15, 2026. Live values are time-sensitive; the screenshots document the product’s current behavior, not permanent token conclusions.
 
 ## Validation and testing
 
@@ -198,7 +200,7 @@ The validation result was **30/30** reports for the reused sample and **10/10** 
 
 ### Live and manual verification
 
-The deployed homepage, interactive demo, example report, and production API response were smoke-tested during the validation work. Generated PDFs were rendered and inspected. Manual browser verification of the new final homepage wording, live demo navigation, share modal, and PNG download should be completed in a browser before the hackathon submission because no browser capture runtime was available for this documentation pass.
+On December 15, 2026, the deployed homepage, manual check, live demo navigation, example report, expandable evidence, PDF download, sharing modal, PNG download, invalid input, unavailable token handling, logo reset, and mobile report layout were checked in Chrome. The normal live report flows produced no console errors or warnings. The unavailable-token check returns the intended user-facing 404 report state; the browser logs that expected API 404 while testing it.
 
 ## Architecture and repository
 
