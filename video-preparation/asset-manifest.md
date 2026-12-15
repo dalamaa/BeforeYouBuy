@@ -22,9 +22,9 @@ All numbered screenshots were captured from the deployed production application 
 
 - `contact-sheets/numbered-contact-sheet.png` — one numbered overview of all 13 screenshots.
 - `contact-sheets/video-frames/review-cut-final.png` — visual check of the concise video cut.
-- `recordings/beforeyoubuy-demo.webm` — raw browser capture, 514.64 seconds, retained as source material.
-- `recordings/beforeyoubuy-review-cut.webm` — concise browser-only review cut, 129.32 seconds, 1920×1080, silent and ready for narration.
-- `recordings/closing-brand-frame.webm` — short genuine homepage closing clip.
+- `recordings/beforeyoubuy-demo.webm` — refreshed raw browser capture, 142.92 seconds, retained as source material.
+- `recordings/beforeyoubuy-review-cut.webm` — refreshed browser-only review cut, 142.92 seconds, 1920×1080, silent and ready for narration.
+- `recordings/closing-brand-frame.webm` — refreshed 1920×1080 homepage closing clip.
 - `recordings/ai-voice-sample.wav` — 6.7-second offline Kokoro sample using the opening narration and `af_heart` voice.
 - `recordings/coca-beforeyoubuy.pdf` — real PDF downloaded from production and rendered for asset 10.
 

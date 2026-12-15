@@ -1,6 +1,6 @@
 # Proposed demo timeline
 
-Target duration: **2:09**. The review cut is a silent screen capture ready for narration, captions, music, or a human voice-over. It stays below the three-minute limit and uses real production interactions.
+Target narrated edit duration: **2:09**. The refreshed silent review cut is **2:23** at 1920×1080; it is ready to trim under the submission limit when narration is recorded. It uses real production interactions.
 
 | Time | Scene | Visual asset / action | Narration |
 | --- | --- | --- | --- |

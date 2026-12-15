@@ -92,7 +92,7 @@ Try it: https://beforeyoubuy-six.vercel.app/
 - [x] Four current README screenshots are real production artifacts.
 - [x] PDF and PNG exports were downloaded and visually inspected.
 - [x] Share modal, fresh-check links, invalid input, unavailable token handling, and mobile layout were checked.
-- [x] `video-preparation/` contains the numbered screenshots, contact sheet, raw capture, 129-second review cut, narration, timeline, and manifest.
+- [x] `video-preparation/` contains the numbered screenshots, contact sheet, refreshed raw capture, 143-second review cut, narration, timeline, and manifest.
 - [x] A short offline AI voice sample is included for voice approval; the final narration is still separate from the silent review cut.
 - [ ] Publish the final narrated demo video, then replace the pending URL in this file and the README.
 - [ ] Paste the public video URL into the official hackathon submission form.

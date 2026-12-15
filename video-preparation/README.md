@@ -5,11 +5,11 @@ This directory is the approval package for the final hackathon demo. It contains
 ## Recommended review order
 
 1. Open [`contact-sheets/numbered-contact-sheet.png`](contact-sheets/numbered-contact-sheet.png) to review the 13 numbered assets.
-2. Watch [`recordings/beforeyoubuy-review-cut.webm`](recordings/beforeyoubuy-review-cut.webm). It is 129.32 seconds, 1920×1080, and uses only real browser footage.
+2. Watch [`recordings/beforeyoubuy-review-cut.webm`](recordings/beforeyoubuy-review-cut.webm). It is 142.92 seconds, 1920×1080, and uses only real browser footage.
 3. Read [`narration.md`](narration.md) and [`timeline.md`](timeline.md) alongside the cut.
 4. Use [`submission-materials.md`](submission-materials.md) for the final description, YouTube metadata, X copy, and checklist.
 
-The raw browser capture is retained at [`recordings/beforeyoubuy-demo.webm`](recordings/beforeyoubuy-demo.webm) for auditability. It contains long pauses caused by browser-control overhead; the review cut is the material intended for narration and final editing.
+The raw browser capture is retained at [`recordings/beforeyoubuy-demo.webm`](recordings/beforeyoubuy-demo.webm) for auditability. It mirrors the refreshed production flow; the review cut is the material intended for narration and final editing.
 
 ## Capture notes
 
